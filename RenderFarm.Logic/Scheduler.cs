@@ -1,0 +1,354 @@
+using RenderFarm.Domain;
+using RenderFarm.Protocol;
+
+namespace RenderFarm.Logic;
+
+//Definicja Planisty
+//
+public sealed class Scheduler
+{
+    private readonly IPlannerTransport _transport;
+    private readonly INodeRepository _nodes;
+    private readonly IJobRepository _jobs;
+    private readonly ISubTaskRepository _subTasks;
+    private readonly ISchedulingStrategy _strategy;
+    private readonly SchedulerOptions _options;
+
+    private readonly Dictionary<int, Guid> _nodeToConnection = new();
+
+    public Scheduler(IPlannerTransport transport, INodeRepository nodes, IJobRepository jobs,
+        ISubTaskRepository subTasks, ISchedulingStrategy strategy, SchedulerOptions options)
+    {
+        _transport = transport;
+        _nodes = nodes;
+        _jobs = jobs;
+        _subTasks = subTasks;
+        _strategy = strategy;
+        _options = options;
+    }
+
+    public async Task RunAsync(CancellationToken ct)
+    {
+        while (!ct.IsCancellationRequested)
+        {
+            while (_transport.Incoming.TryRead(out var envelope))
+            {
+                await HandleAsync(envelope, ct);
+            }
+
+            DetectDeadNodes();
+            await HandleStoppedJobsAsync(ct);
+            await DispatchAsync(ct);
+
+            try
+            {
+                await Task.Delay(_options.Tick, ct);
+            }
+            catch (OperationCanceledException)
+            {
+                break;
+            }
+        }
+    }
+   
+//Wiadomosci od wezlow
+    private async Task HandleAsync(Envelope envelope, CancellationToken ct)
+    {
+        switch (envelope.Message)
+        {
+            case HiMessage hi:
+                await OnHiAsync(envelope.ConnectionId, hi, ct);
+                break;
+            case PingMessage ping:
+                OnPing(ping);
+                break;
+            case DoneMessage done:
+                OnDone(done);
+                break;
+            case ErrorMessage error:
+                OnError(error);
+                break;
+            case ByeMessage bye:
+                OnBye(bye);
+                break;
+        }
+    }
+
+    private async Task OnHiAsync(Guid connectionId, HiMessage hi, CancellationToken ct)
+    {
+        var node = _nodes.Add(new Node
+        {
+            Spec = hi.Spec,
+            State = NodeState.Idle,
+            LastSeen = DateTime.UtcNow
+        });
+        _nodeToConnection[node.Id] = connectionId;
+        await _transport.SendAsync(connectionId, new WelcomeMessage(node.Id, _options.PingInterval), ct);
+    }
+
+    //ping sprawdza postep wezla i co robi. Na podstawie tego mamy stany Busy i Idle.
+    private void OnPing(PingMessage ping)
+    {
+        var node = _nodes.GetById(ping.NodeId);
+        // W przypadku awarii wezel uznawany jest jako martwy.
+        // Na razie nie ma proby wznowienia komunikacji trzeba go zresetowac
+        if (node == null || node.State == NodeState.Dead)
+        {
+            return;
+        }
+
+        node.LastSeen = DateTime.UtcNow;
+        _nodes.Update(node);
+
+        if (ping.SubTaskId is int subTaskId)
+        {
+            var subTask = _subTasks.GetById(subTaskId);
+            if (subTask != null && subTask.Status == SubTaskStatus.Assigned && subTask.AssignedNodeId == node.Id)
+            {
+                subTask.Progress = Math.Clamp(ping.Progress, 0, 1);
+                _subTasks.Update(subTask);
+            }
+        }
+    }
+
+    private void OnDone(DoneMessage done)
+    {
+        var subTask = _subTasks.GetById(done.SubTaskId);
+        var node = _nodes.GetById(done.NodeId);
+        if (subTask == null || node == null)
+        {
+            return;
+        }
+        //Jesli podzadanie przyjdzie od innego wezla niz planista przypisal (Watek sie zawiesil, planista
+        //to wykryl, ale watek sie odwiesil i dokonczyl swoje zadanie) to taki rezultat jest ignorowany.
+
+        if (subTask.Status != SubTaskStatus.Assigned || subTask.AssignedNodeId != node.Id)
+        {
+            return;
+        }
+
+        subTask.Status = SubTaskStatus.Completed;
+        subTask.Progress = 1;
+        subTask.Result = done.Result;
+        _subTasks.Update(subTask);
+
+        Release(node);
+        CompleteJobIfFinished(subTask.JobId);
+    }
+
+    private void OnError(ErrorMessage error)
+    {
+        var subTask = _subTasks.GetById(error.SubTaskId);
+        var node = _nodes.GetById(error.NodeId);
+        if (subTask == null || node == null)
+        {
+            return;
+        }
+        if (subTask.Status != SubTaskStatus.Assigned || subTask.AssignedNodeId != node.Id)
+        {
+            return;
+        }
+
+        Release(node);
+        FailSubTask(subTask);
+    }
+
+    private void OnBye(ByeMessage bye)
+    {
+        var node = _nodes.GetById(bye.NodeId);
+        if (node == null)
+        {
+            return;
+        }
+
+        if (node.CurrentSubTaskId is int subTaskId)
+        {
+            var subTask = _subTasks.GetById(subTaskId);
+            if (subTask != null && subTask.Status == SubTaskStatus.Assigned)
+            {
+                subTask.Status = SubTaskStatus.Pending;// powrot do kolejki niezrealizowanego podzadania
+                subTask.AssignedNodeId = null;
+                subTask.Progress = 0;
+                _subTasks.Update(subTask);
+            }
+        }
+
+        _nodeToConnection.Remove(node.Id);
+        _nodes.Remove(node.Id);
+    }
+
+    //Wykrywanie awarii
+    private void DetectDeadNodes()
+    {
+        var now = DateTime.UtcNow;
+        foreach (var node in _nodes.GetAll())
+        {
+            if (node.State == NodeState.Dead)
+            {
+                continue;
+            }
+            if (now - node.LastSeen <= _options.NodeTimeout)
+            {
+                continue;
+            }
+            node.State = NodeState.Dead;
+            var subTaskId = node.CurrentSubTaskId;
+            node.CurrentSubTaskId = null;
+            _nodes.Update(node);
+
+            if (subTaskId is int id)
+            {
+                var subTask = _subTasks.GetById(id);
+                if (subTask != null && subTask.Status == SubTaskStatus.Assigned)
+                {
+                    FailSubTask(subTask);
+                }
+            }
+        }
+    }
+    // Nieudane podzadanie trafia z powrotem do kolejki, zostanie ponownie przydzielone.
+    // Jesli przekroczy to maksymalna ilosc prob przypisania, przerywamy cale zadanie!
+    private void FailSubTask(SubTask subTask)
+    {
+        subTask.Attempts++;
+        subTask.Status = SubTaskStatus.Pending;
+        subTask.AssignedNodeId = null;
+        subTask.Progress = 0;
+        _subTasks.Update(subTask);
+
+        if (subTask.Attempts >= _options.MaxAttempts)
+        {
+            AbortJob(subTask.JobId);
+        }
+    }
+
+    private void AbortJob(int jobId)
+    {
+        var job = _jobs.GetById(jobId);
+        if (job == null || job.Status is JobStatus.Completed or JobStatus.Cancelled or JobStatus.Aborted)
+        {
+            return;
+        }
+        job.Status = JobStatus.Aborted;
+        job.FinishedAt = DateTime.UtcNow;
+        _jobs.Update(job);
+    }
+    
+    private async Task HandleStoppedJobsAsync(CancellationToken ct)
+    {
+        var candidates = _subTasks.GetByStatus(SubTaskStatus.Assigned)
+            .Concat(_subTasks.GetByStatus(SubTaskStatus.Pending))
+            .ToList();
+
+        foreach (var subTask in candidates)
+        {
+            var job = _jobs.GetById(subTask.JobId);
+            if (job == null)
+            {
+                continue;
+            }
+            if (job.Status != JobStatus.Cancelled && job.Status != JobStatus.Aborted)
+            {
+                continue;
+            }
+            if (subTask.Status == SubTaskStatus.Assigned && subTask.AssignedNodeId is int nodeId)
+            {
+                if (_nodeToConnection.TryGetValue(nodeId, out var connectionId))
+                {
+                    await _transport.SendAsync(connectionId, new CancelMessage(job.Id), ct);
+                }
+
+                var node = _nodes.GetById(nodeId);
+                if (node != null && node.State != NodeState.Dead)
+                {
+                    Release(node);
+                }
+            }
+
+            subTask.Status = SubTaskStatus.Cancelled;
+            subTask.AssignedNodeId = null;
+            _subTasks.Update(subTask);
+        }
+    }
+
+    private async Task DispatchAsync(CancellationToken ct)
+    {
+        var idleNodes = _nodes.GetAll().Where(n => n.State == NodeState.Idle).ToList();
+        if (idleNodes.Count == 0)
+        {
+            return;
+        }
+
+        var pending = _subTasks.GetByStatus(SubTaskStatus.Pending).Where(IsRunnable).ToList();
+
+        foreach (var node in idleNodes)
+        {
+            var next = _strategy.PickNext(pending);
+            if (next == null)
+            {
+                break; 
+            }
+            if (!_nodeToConnection.TryGetValue(node.Id, out var connectionId))
+            {
+                continue;
+            }
+            pending.Remove(next);
+
+            var job = _jobs.GetById(next.JobId);
+            if (job == null)
+            {
+                continue;
+            }
+            next.Status = SubTaskStatus.Assigned;
+            next.AssignedNodeId = node.Id;
+            next.Progress = 0;
+            _subTasks.Update(next);
+
+            node.State = NodeState.Busy;
+            node.CurrentSubTaskId = next.Id;
+            _nodes.Update(node);
+
+            if (job.Status == JobStatus.Queued)
+            {
+                job.Status = JobStatus.Running;
+                job.StartedAt = DateTime.UtcNow;
+                _jobs.Update(job);
+            }
+
+            await _transport.SendAsync(
+                connectionId,
+                new DoMessage(job.Id, next.Id, next.FirstFrame, next.LastFrame, job.FrameTime),
+                ct);
+        }
+    }
+
+    private bool IsRunnable(SubTask subTask)
+    {
+        var job = _jobs.GetById(subTask.JobId);
+        return job != null && (job.Status == JobStatus.Queued || job.Status == JobStatus.Running);
+    }
+
+    private void Release(Node node)
+    {
+        node.State = NodeState.Idle;
+        node.CurrentSubTaskId = null;
+        node.LastSeen = DateTime.UtcNow;
+        _nodes.Update(node);
+    }
+
+    private void CompleteJobIfFinished(int jobId)
+    {
+        var job = _jobs.GetById(jobId);
+        if (job == null || job.Status != JobStatus.Running)
+        {
+            return;
+        }
+
+        if (_subTasks.GetByJob(jobId).All(s => s.Status == SubTaskStatus.Completed))
+        {
+            job.Status = JobStatus.Completed;
+            job.FinishedAt = DateTime.UtcNow;
+            _jobs.Update(job);
+        }
+    }
+}

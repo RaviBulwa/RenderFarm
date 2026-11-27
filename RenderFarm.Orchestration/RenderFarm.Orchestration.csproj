@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\RenderFarm.Domain\RenderFarm.Domain.csproj" />
+    <ProjectReference Include="..\RenderFarm.Protocol\RenderFarm.Protocol.csproj" />
+  </ItemGroup>
+</Project>

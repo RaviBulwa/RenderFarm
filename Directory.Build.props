@@ -1,0 +1,9 @@
+<Project>
+  <!-- Wspólne ustawienia wszystkich projektów. Jeśli Twoje SDK jest starsze, zmień tylko TargetFramework (np. net8.0). -->
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+  </PropertyGroup>
+</Project>
