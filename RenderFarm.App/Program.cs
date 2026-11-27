@@ -26,7 +26,7 @@ users.Add(new User { Username = "user", PasswordHash = AuthService.Hash("user"),
 using var cts = new CancellationTokenSource();
 var schedulerTask = Task.Run(() => scheduler.RunAsync(cts.Token));
 
-Console.WriteLine("Render Farm - prototype 1 (accounts: admin/admin, user/user)");
+Console.WriteLine("Render Farm (accounts: admin/admin, user/user)");
 
 //glowna petla programu
 while (true)

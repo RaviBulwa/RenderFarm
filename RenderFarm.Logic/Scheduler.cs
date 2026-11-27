@@ -60,7 +60,7 @@ public sealed class Scheduler
                 await OnHiAsync(envelope.ConnectionId, hi, ct);
                 break;
             case PingMessage ping:
-                OnPing(ping);
+                await OnPingAsync(envelope.ConnectionId, ping, ct);
                 break;
             case DoneMessage done:
                 OnDone(done);
@@ -86,15 +86,29 @@ public sealed class Scheduler
         await _transport.SendAsync(connectionId, new WelcomeMessage(node.Id, _options.PingInterval), ct);
     }
 
-    //ping sprawdza postep wezla i co robi. Na podstawie tego mamy stany Busy i Idle.
-    private void OnPing(PingMessage ping)
+    private async Task OnPingAsync(Guid connectionId, PingMessage ping, CancellationToken ct)
     {
         var node = _nodes.GetById(ping.NodeId);
-        // W przypadku awarii wezel uznawany jest jako martwy.
-        // Na razie nie ma proby wznowienia komunikacji trzeba go zresetowac
-        if (node == null || node.State == NodeState.Dead)
+        if (node == null)
         {
             return;
+        }
+
+        if (node.State == NodeState.Dead)
+        {
+            _nodeToConnection[node.Id] = connectionId;
+
+            if (ping.SubTaskId is int staleId)
+            {
+                var stale = _subTasks.GetById(staleId);
+                if (stale != null)
+                {
+                    await _transport.SendAsync(connectionId, new CancelMessage(stale.JobId), ct);
+                }
+            }
+
+            node.State = NodeState.Idle;
+            node.CurrentSubTaskId = null;
         }
 
         node.LastSeen = DateTime.UtcNow;
@@ -110,7 +124,7 @@ public sealed class Scheduler
             }
         }
     }
-
+    
     private void OnDone(DoneMessage done)
     {
         var subTask = _subTasks.GetById(done.SubTaskId);
@@ -191,6 +205,7 @@ public sealed class Scheduler
             {
                 continue;
             }
+
             node.State = NodeState.Dead;
             var subTaskId = node.CurrentSubTaskId;
             node.CurrentSubTaskId = null;
