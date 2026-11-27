@@ -1,3 +1,3 @@
 # RenderFarm
 
-Symulator farmy renderującej
+Symulator farmy renderującej.
