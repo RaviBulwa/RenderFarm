@@ -161,7 +161,7 @@ void AdminMenu(User admin)
             case "4":
                 foreach (var node in adminService.GetNodes())
                 {
-                    Console.WriteLine($"#{node.Id} {node.State,-5} cpu={node.Spec.Cpu} ram={node.Spec.RamGb}GB power={node.Spec.Power} subtask={(node.CurrentSubTaskId?.ToString() ?? "-")}");
+                    Console.WriteLine($"#{node.Id} {node.State,-5} power={node.Spec.Power} subtask={(node.CurrentSubTaskId?.ToString() ?? "-")}");
                 }
                 break;
 
@@ -187,7 +187,7 @@ void AdminMenu(User admin)
     }
 }
 
-NodeSpec ReadSpec() => new NodeSpec(ReadInt("CPU cores", 4), ReadInt("RAM (GB)", 8), ReadDouble("Power (1 = normal)", 1));
+NodeSpec ReadSpec() => new NodeSpec(ReadDouble("Power (1 = normal)", 1));
 
 int ReadInt(string prompt, int defaultValue)
 {
