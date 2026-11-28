@@ -12,6 +12,13 @@ public class SubTask : IEntity
     public int Attempts { get; set; }
     public int? AssignedNodeId { get; set; }
     //Czemu progress jako double? - Bo z przedzialu 0-1
-   public double Progress { get; set; }
+    public double Progress { get; set; }
     public string? Result { get; set; }
+
+    public void ResetToPending()
+    {
+        Status = SubTaskStatus.Pending;
+        AssignedNodeId = null;
+        Progress = 0;
+    }
 }

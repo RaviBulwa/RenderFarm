@@ -180,9 +180,7 @@ public sealed class Scheduler
             var subTask = _subTasks.GetById(subTaskId);
             if (subTask != null && subTask.Status == SubTaskStatus.Assigned)
             {
-                subTask.Status = SubTaskStatus.Pending;// powrot do kolejki niezrealizowanego podzadania
-                subTask.AssignedNodeId = null;
-                subTask.Progress = 0;
+                subTask.ResetToPending();
                 _subTasks.Update(subTask);
             }
         }
@@ -226,9 +224,7 @@ public sealed class Scheduler
     private void FailSubTask(SubTask subTask)
     {
         subTask.Attempts++;
-        subTask.Status = SubTaskStatus.Pending;
-        subTask.AssignedNodeId = null;
-        subTask.Progress = 0;
+        subTask.ResetToPending();
         _subTasks.Update(subTask);
 
         if (subTask.Attempts >= _options.MaxAttempts)
@@ -240,7 +236,7 @@ public sealed class Scheduler
     private void AbortJob(int jobId)
     {
         var job = _jobs.GetById(jobId);
-        if (job == null || job.Status is JobStatus.Completed or JobStatus.Cancelled or JobStatus.Aborted)
+        if (job == null || job.IsFinished())
         {
             return;
         }

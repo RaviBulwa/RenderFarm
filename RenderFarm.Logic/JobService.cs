@@ -49,8 +49,7 @@ public sealed class JobService
     public bool CancelJob(int userId, int jobId)
     {
         var job = _jobs.GetById(jobId);
-        if (job == null || job.OwnerId != userId) return false;
-        if (job.Status is JobStatus.Completed or JobStatus.Aborted or JobStatus.Cancelled) return false;
+        if (job == null || job.OwnerId != userId || job.IsFinished()) return false;
 
         job.Status = JobStatus.Cancelled;
         job.FinishedAt = DateTime.UtcNow;
