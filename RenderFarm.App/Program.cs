@@ -17,7 +17,7 @@ var orchestrator = new Orchestrator(network, new SimulationOptions());
 
 var auth = new AuthService(users);
 var jobService = new JobService(jobs, subTasks, new EvenJobSplitter());
-var adminService = new AdminService(orchestrator, nodes);
+var adminService = new AdminService(orchestrator, nodes, subTasks);
 
 // konta do testow. kolejne mozna tworzyc z konta admina
 users.Add(new User { Username = "admin", PasswordHash = AuthService.Hash("admin"), Role = UserRole.Admin });
@@ -124,8 +124,8 @@ void AdminMenu(User admin)
     {
         Console.WriteLine();
         Console.WriteLine($"--- Admin: {admin.Username} ---");
-        Console.WriteLine("1) Create user   2) Add node   3) Spawn nodes   4) List nodes");
-        Console.WriteLine("5) Freeze node   6) Unfreeze node   7) Kill node   8) Close node   0) Logout");
+        Console.WriteLine("1) Create user   2) Add node   3) Spawn nodes   4) List nodes   5) Freeze node");
+        Console.WriteLine("6) Unfreeze node   7) Kill node   8) Close node   0) Logout");
         var choice = Console.ReadLine();
         if (choice == null)
         {
@@ -159,9 +159,12 @@ void AdminMenu(User admin)
                 break;
 
             case "4":
-                foreach (var node in adminService.GetNodes())
+                foreach (var info in adminService.GetNodeInfo())
                 {
-                    Console.WriteLine($"#{node.Id} {node.State,-5} power={node.Spec.Power} subtask={(node.CurrentSubTaskId?.ToString() ?? "-")}");
+                    var n = info.Node;
+                    Console.WriteLine($"#{n.Id} {n.State,-5} power={n.Spec.Power} " +
+                                      $"job={(info.JobId?.ToString() ?? "-")} " +
+                                      $"subtask={(n.CurrentSubTaskId?.ToString() ?? "-")}");
                 }
                 break;
 
