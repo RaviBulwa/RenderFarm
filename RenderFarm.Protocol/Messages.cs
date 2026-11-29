@@ -10,6 +10,7 @@ public sealed record HiMessage(NodeSpec Spec) : NodeMessage;
 public sealed record ByeMessage(int NodeId) : NodeMessage;
 public sealed record PingMessage(int NodeId, NodeState State, int? SubTaskId, double Progress) : NodeMessage;
 public sealed record DoneMessage(int NodeId, int SubTaskId, string Result) : NodeMessage;
+public sealed record AckMessage(int NodeId, int SubTaskId) : NodeMessage;
 public sealed record ErrorMessage(int NodeId, int SubTaskId, string Description) : NodeMessage;
 
 // Komunikacja planista -> węzeł

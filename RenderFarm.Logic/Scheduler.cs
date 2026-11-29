@@ -37,6 +37,7 @@ public sealed class Scheduler
             }
 
             DetectDeadNodes();
+            await DetectUnacknowledgedAsync(ct); 
             await HandleStoppedJobsAsync(ct);
             await DispatchAsync(ct);
 
@@ -61,6 +62,9 @@ public sealed class Scheduler
                 break;
             case PingMessage ping:
                 await OnPingAsync(envelope.ConnectionId, ping, ct);
+                break;
+            case AckMessage ack:
+                OnAck(ack);
                 break;
             case DoneMessage done:
                 OnDone(done);
@@ -187,6 +191,59 @@ public sealed class Scheduler
 
         _nodeToConnection.Remove(node.Id);
         _nodes.Remove(node.Id);
+    }
+
+    private void OnAck(AckMessage ack)
+    {
+        var subTask = _subTasks.GetById(ack.SubTaskId);
+        var node = _nodes.GetById(ack.NodeId);
+        if (subTask == null || node == null) {
+            return;
+        }
+
+        if (subTask.Status != SubTaskStatus.Assigned || subTask.AssignedNodeId != node.Id) {
+            return;
+        }
+
+        subTask.Acknowledged = true;
+        _subTasks.Update(subTask);
+
+        node.LastSeen = DateTime.UtcNow;
+        _nodes.Update(node);
+    }
+
+    private async Task DetectUnacknowledgedAsync(CancellationToken ct)
+    {
+        var now = DateTime.UtcNow;
+        foreach (var subTask in _subTasks.GetByStatus(SubTaskStatus.Assigned))
+        {
+            if (subTask.Acknowledged
+                || subTask.AssignedAt is not DateTime assignedAt
+                || now - assignedAt <= _options.AckTimeout) {
+                continue;
+            }
+
+            var nodeId = subTask.AssignedNodeId;
+            var jobId = subTask.JobId;
+            FailSubTask(subTask);
+
+            if (nodeId is not int id) {
+                continue;
+            }
+
+            var node = _nodes.GetById(id);
+            if (node == null) {
+                continue;
+            }
+
+            node.State = NodeState.Dead;
+            node.CurrentSubTaskId = null;
+            _nodes.Update(node);
+
+            if (_nodeToConnection.TryGetValue(id, out var connectionId)) {
+                await _transport.SendAsync(connectionId, new CancelMessage(jobId), ct);
+            }
+        }
     }
 
     //Wykrywanie awarii
@@ -324,6 +381,8 @@ public sealed class Scheduler
 
             subTask.Status = SubTaskStatus.Assigned;
             subTask.AssignedNodeId = node.Id;
+            subTask.AssignedAt = DateTime.UtcNow;
+            subTask.Acknowledged = false;
             subTask.Progress = 0;
             _subTasks.Update(subTask);
 

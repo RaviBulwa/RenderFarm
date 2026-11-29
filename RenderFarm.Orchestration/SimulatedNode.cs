@@ -126,6 +126,8 @@ public sealed class SimulatedNode
     {
         try
         {
+            await _transport.SendAsync(new AckMessage(_nodeId, work.SubTaskId), token); 
+            
             var totalFrames = work.LastFrame - work.FirstFrame + 1;
             var perFrame = TimeSpan.FromTicks((long)(work.FrameTime * _options.TimeUnit.Ticks / Spec.Power));
 
