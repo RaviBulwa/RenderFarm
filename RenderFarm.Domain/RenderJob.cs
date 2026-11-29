@@ -18,11 +18,11 @@ public class RenderJob : IEntity
     public DateTime? StartedAt { get; set; }
     public DateTime? FinishedAt { get; set; }
 
-    public List<SubTask> SubTasks { get; } = new();
+    /*public List<SubTask> SubTasks { get; } = new();
     
     //Trzeba sie zastanowic czy nie uwzgledniac programu pojedynczego podzadania, albo przynajmniej
     //dodac uzytkownikowi Informacje ze cos sie dzieje. Bo ta metoda powoduje ze dlugo wyswietla sie "0%"
-    public double Progress => SubTasks.Count == 0 ? 0 : SubTasks.Average(s => s.Progress) * 100;
+    public double Progress => SubTasks.Count == 0 ? 0 : SubTasks.Average(s => s.Progress) * 100;*/
 
     public bool IsFinished()
     {

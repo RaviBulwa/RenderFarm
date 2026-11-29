@@ -86,13 +86,13 @@ void UserMenu(User user)
             case "1":
                 try
                 {
-                    var job = jobService.CreateJob(
+                    var created = jobService.CreateJob(
                         user.Id,
                         ReadInt("Frame count", 100),
                         ReadDouble("Frame time (time units)", 2),
                         ReadInt("Priority (higher = more important)", 1),
                         ReadInt("Requested nodes", 2));
-                    Console.WriteLine($"Created job #{job.Id} split into {job.SubTasks.Count} subtask(s).");
+                    Console.WriteLine($"Created job #{created.Job.Id} split into {created.SubTaskCount} subtask(s).");
                 }
                 catch (ArgumentOutOfRangeException ex)
                 {
@@ -101,9 +101,10 @@ void UserMenu(User user)
                 break;
 
             case "2":
-                foreach (var job in jobService.GetJobsOf(user.Id))
+                foreach (var info in jobService.GetJobsOf(user.Id))
                 {
-                    Console.WriteLine($"#{job.Id} {job.Status,-9} prio={job.Priority} frames={job.FrameCount} nodes={job.RequestedNodes} progress={job.Progress:F0}%");
+                    var job = info.Job;
+                    Console.WriteLine($"#{job.Id} {job.Status,-9} prio={job.Priority} frames={job.FrameCount} nodes={job.RequestedNodes} progress={info.Progress:F0}%");
                 }
                 break;
 

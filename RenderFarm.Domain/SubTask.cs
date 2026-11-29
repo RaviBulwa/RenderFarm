@@ -5,7 +5,6 @@ public class SubTask : IEntity
 {
     public int Id { get; set; }
     public int JobId { get; set; }
-    public RenderJob? Job { get; set; }
     public int FirstFrame { get; set; }
     public int LastFrame { get; set; }
     public SubTaskStatus Status { get; set; } = SubTaskStatus.Pending;

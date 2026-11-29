@@ -2,6 +2,8 @@ using RenderFarm.Domain;
 
 namespace RenderFarm.Logic;
 
+public sealed record JobInfo(RenderJob Job, int SubTaskCount, double Progress);
+
 //Tworzenie zadan i ich przegladanie
 public sealed class JobService
 {
@@ -16,7 +18,7 @@ public sealed class JobService
         _splitter = splitter;
     }
 
-    public RenderJob CreateJob(int ownerId, int frameCount, double frameTime, int priority, int requestedNodes)
+    public JobInfo CreateJob(int ownerId, int frameCount, double frameTime, int priority, int requestedNodes)
     {
         if (frameCount < 1) throw new ArgumentOutOfRangeException(nameof(frameCount), "Frame count must be at least 1.");
         if (frameTime <= 0) throw new ArgumentOutOfRangeException(nameof(frameTime), "Frame time must be positive.");
@@ -37,14 +39,21 @@ public sealed class JobService
         foreach (var subTask in _splitter.Split(job))
         {
             subTask.JobId = job.Id;
-            subTask.Job = job;
-            job.SubTasks.Add(subTask);
             _subTasks.Add(subTask);
         }
-        return job;
+        
+        return ToInfo(job);
     }
 
-    public IReadOnlyList<RenderJob> GetJobsOf(int userId) => _jobs.GetByOwner(userId);
+    public IReadOnlyList<JobInfo> GetJobsOf(int userId)
+        => _jobs.GetByOwner(userId).Select(ToInfo).ToList();
+
+    private JobInfo ToInfo(RenderJob job)
+    {
+        var subTasks = _subTasks.GetByJob(job.Id);
+        var progress = subTasks.Count == 0 ? 0 : subTasks.Average(s => s.Progress) * 100;
+        return new JobInfo(job, subTasks.Count, progress);
+    }
 
     public bool CancelJob(int userId, int jobId)
     {

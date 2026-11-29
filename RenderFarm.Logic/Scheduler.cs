@@ -282,6 +282,20 @@ public sealed class Scheduler
         }
     }
 
+    private List<PendingWork> GetRunnableWork()
+    {
+        var result = new List<PendingWork>();
+        foreach (var subTask in _subTasks.GetByStatus(SubTaskStatus.Pending))
+        {
+            var job = _jobs.GetById(subTask.JobId);
+            if (job != null && job.Status is JobStatus.Queued or JobStatus.Running)
+            {
+                result.Add(new PendingWork(subTask, job));
+            }
+        }
+        return result;
+    }
+
     private async Task DispatchAsync(CancellationToken ct)
     {
         var idleNodes = _nodes.GetAll().Where(n => n.State == NodeState.Idle).ToList();
@@ -290,14 +304,14 @@ public sealed class Scheduler
             return;
         }
 
-        var pending = _subTasks.GetByStatus(SubTaskStatus.Pending).Where(IsRunnable).ToList();
+        var pending = GetRunnableWork();
 
         foreach (var node in idleNodes)
         {
             var next = _strategy.PickNext(pending);
             if (next == null)
             {
-                break; 
+                break;
             }
             if (!_nodeToConnection.TryGetValue(node.Id, out var connectionId))
             {
@@ -305,18 +319,16 @@ public sealed class Scheduler
             }
             pending.Remove(next);
 
-            var job = _jobs.GetById(next.JobId);
-            if (job == null)
-            {
-                continue;
-            }
-            next.Status = SubTaskStatus.Assigned;
-            next.AssignedNodeId = node.Id;
-            next.Progress = 0;
-            _subTasks.Update(next);
+            var subTask = next.SubTask;
+            var job = next.Job;
+
+            subTask.Status = SubTaskStatus.Assigned;
+            subTask.AssignedNodeId = node.Id;
+            subTask.Progress = 0;
+            _subTasks.Update(subTask);
 
             node.State = NodeState.Busy;
-            node.CurrentSubTaskId = next.Id;
+            node.CurrentSubTaskId = subTask.Id;
             _nodes.Update(node);
 
             if (job.Status == JobStatus.Queued)
@@ -328,8 +340,7 @@ public sealed class Scheduler
 
             await _transport.SendAsync(
                 connectionId,
-                new DoMessage(job.Id, next.Id, next.FirstFrame, next.LastFrame, job.FrameTime),
-                ct);
+                new DoMessage(job.Id, subTask.Id, subTask.FirstFrame, subTask.LastFrame, job.FrameTime), ct);
         }
     }
 
