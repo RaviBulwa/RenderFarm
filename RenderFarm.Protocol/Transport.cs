@@ -3,17 +3,14 @@ using System.Threading.Channels;
 
 namespace RenderFarm.Protocol;
 
-//Wiadomosc od wezla
 public sealed record Envelope(Guid ConnectionId, NodeMessage Message);
 
-//Strona Planisty
 public interface IPlannerTransport
 {
     ChannelReader<Envelope> Incoming { get; }
     ValueTask SendAsync(Guid connectionId, PlannerMessage message, CancellationToken ct = default);
 }
 
-//Strona węzła.
 public interface INodeTransport
 {
     ChannelReader<PlannerMessage> Incoming { get; }
@@ -25,7 +22,7 @@ public interface INodeConnector
     INodeTransport Connect();
 }
 
-//Transport na razie jest w pamieci. Jesli bedziemy chcieli zrobic gRPC/TCP to tutaj zmiany.
+// Transport na razie jest w pamieci. Jesli bedziemy chcieli zrobic gRPC/TCP to tutaj zmiany.
 public sealed class InMemoryNetwork : IPlannerTransport, INodeConnector
 {
     private readonly Channel<Envelope> _toPlanner = Channel.CreateUnbounded<Envelope>();

@@ -19,7 +19,6 @@ public sealed class AuthService
         return user != null && user.PasswordHash == Hash(password) ? user : null;
     }
 
-    //Administrator tworzy kata dla uzytkownikow. - Co w przypadku jak nie ma zadnego konta administratora?
     public User CreateUser(User actor, string username, string password, UserRole role = UserRole.User)
     {
         if (actor.Role != UserRole.Admin)
@@ -32,7 +31,6 @@ public sealed class AuthService
         return _users.Add(new User { Username = username, PasswordHash = Hash(password), Role = role });
     }
 
-    //Prowadzacy na wykladzie z TAB bardzo prosil aby nigdy nie przechowywac hasel jako Plain Text.
     public static string Hash(string password)
         => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(password)));
 }

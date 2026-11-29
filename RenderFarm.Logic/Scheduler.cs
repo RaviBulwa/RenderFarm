@@ -403,12 +403,6 @@ public sealed class Scheduler
         }
     }
 
-    private bool IsRunnable(SubTask subTask)
-    {
-        var job = _jobs.GetById(subTask.JobId);
-        return job != null && (job.Status == JobStatus.Queued || job.Status == JobStatus.Running);
-    }
-
     private void Release(Node node)
     {
         node.State = NodeState.Idle;

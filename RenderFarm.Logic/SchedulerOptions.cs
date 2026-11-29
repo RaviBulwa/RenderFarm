@@ -1,5 +1,5 @@
 namespace RenderFarm.Logic;
-//Tutaj mozna parametryzowac jak dziala 
+
 public sealed class SchedulerOptions
 {
     //Parameter co ile ma byc wysylany ping
