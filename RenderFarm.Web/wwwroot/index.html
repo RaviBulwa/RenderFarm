@@ -1,313 +1,1060 @@
 <!doctype html>
 <html lang="pl">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>RenderFarm</title>
-<style>
-  :root { --bg:#f5f5f5; --fg:#222; --muted:#777; --line:#d8d8d8; --card:#fff; --accent:#2b5fd9; --bad:#c0392b; --ok:#1e8449; }
-  * { box-sizing: border-box; }
-  body { margin:0; font:14px/1.4 system-ui, sans-serif; background:var(--bg); color:var(--fg); }
-  header { display:flex; gap:12px; align-items:center; padding:8px 16px; background:var(--card); border-bottom:1px solid var(--line); }
-  header .sp { flex:1; }
-  nav { display:flex; gap:4px; padding:8px 16px 0; }
-  nav button { border:1px solid var(--line); border-bottom:none; background:#eaeaea; padding:6px 14px; cursor:pointer; border-radius:4px 4px 0 0; }
-  nav button.on { background:var(--card); font-weight:600; }
-  main { margin:0 16px 16px; padding:16px; background:var(--card); border:1px solid var(--line); }
-  h3 { margin:16px 0 8px; } h3:first-child { margin-top:0; }
-  table { border-collapse:collapse; width:100%; }
-  th, td { text-align:left; padding:4px 8px; border-bottom:1px solid var(--line); vertical-align:middle; }
-  th { color:var(--muted); font-weight:600; font-size:12px; }
-  tr.sel { background:#eef3ff; }
-  button, input, select { font:inherit; padding:4px 8px; }
-  button { cursor:pointer; }
-  form.row { display:flex; flex-wrap:wrap; gap:10px; align-items:flex-end; }
-  form.row label { display:flex; flex-direction:column; font-size:12px; color:var(--muted); gap:2px; }
-  form.row input, form.row select { width:120px; }
-  #err { position:fixed; top:8px; left:50%; transform:translateX(-50%); background:var(--bad); color:#fff; padding:8px 16px; border-radius:4px; z-index:10; max-width:80vw; }
-  #login { max-width:300px; margin:80px auto; padding:20px; background:var(--card); border:1px solid var(--line); }
-  #login label { display:block; margin-bottom:10px; } #login input { width:100%; }
-  .badge { padding:1px 6px; border-radius:8px; font-size:12px; background:#eee; }
-  .Running,.Busy,.Assigned { background:#dbe7ff; } .Completed,.Idle { background:#d9f2e0; }
-  .Aborted,.Dead { background:#f6d6d2; } .Cancelled { background:#e3e3e3; } .Queued,.Pending { background:#fff2c4; }
-  .stats { display:flex; flex-wrap:wrap; gap:12px; }
-  .stat { border:1px solid var(--line); padding:8px 14px; min-width:110px; } .stat b { display:block; font-size:20px; }
-  .muted { color:var(--muted); } .right { text-align:right; } .tools { display:flex; gap:8px; align-items:center; margin-bottom:8px; }
-  progress { width:90px; height:10px; }
-  dialog { border:1px solid var(--line); padding:16px; } dialog label { display:block; margin-bottom:8px; }
-</style>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>RenderFarm</title>
+
+    <style>
+        :root {
+            --background: #f5f5f5;
+            --foreground: #222;
+            --muted: #777;
+            --border: #d8d8d8;
+            --surface: #fff;
+            --accent: #2b5fd9;
+            --error: #c0392b;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            color: var(--foreground);
+            background: var(--background);
+            font: 14px/1.5 system-ui, sans-serif;
+        }
+
+        header {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 8px 16px;
+            background: var(--surface);
+            border-bottom: 1px solid var(--border);
+        }
+
+        .header-spacer {
+            flex: 1;
+        }
+
+        nav {
+            display: flex;
+            gap: 4px;
+            padding: 8px 16px 0;
+        }
+
+            nav button {
+                padding: 6px 14px;
+                cursor: pointer;
+                background: #eaeaea;
+                border: 1px solid var(--border);
+                border-bottom: 0;
+                border-radius: 4px 4px 0 0;
+            }
+
+                nav button.active {
+                    background: var(--surface);
+                    font-weight: 600;
+                }
+
+        main {
+            margin: 0 16px 16px;
+            padding: 16px;
+            background: var(--surface);
+            border: 1px solid var(--border);
+        }
+
+        h3 {
+            margin: 16px 0 8px;
+        }
+
+            h3:first-child {
+                margin-top: 0;
+            }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        th,
+        td {
+            padding: 4px 8px;
+            text-align: left;
+            vertical-align: middle;
+            border-bottom: 1px solid var(--border);
+        }
+
+        th {
+            color: var(--muted);
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        tr.selected {
+            background: #eef3ff;
+        }
+
+        button,
+        input,
+        select {
+            padding: 4px 8px;
+            font: inherit;
+        }
+
+        button {
+            cursor: pointer;
+        }
+
+        form.inline-form {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: flex-end;
+            gap: 10px;
+        }
+
+            form.inline-form label {
+                display: flex;
+                flex-direction: column;
+                gap: 2px;
+                color: var(--muted);
+                font-size: 12px;
+            }
+
+            form.inline-form input,
+            form.inline-form select {
+                width: 120px;
+            }
+
+        #errorMessage {
+            position: fixed;
+            z-index: 10;
+            top: 8px;
+            left: 50%;
+            max-width: 80vw;
+            padding: 8px 16px;
+            color: #fff;
+            background: var(--error);
+            border-radius: 4px;
+            transform: translateX(-50%);
+        }
+
+        #login {
+            max-width: 300px;
+            margin: 80px auto;
+            padding: 20px;
+            background: var(--surface);
+            border: 1px solid var(--border);
+        }
+
+            #login label {
+                display: block;
+                margin-bottom: 10px;
+            }
+
+            #login input {
+                width: 100%;
+            }
+
+        .status-badge {
+            padding: 1px 6px;
+            border-radius: 8px;
+            background: #eee;
+            font-size: 12px;
+        }
+
+        .Running,
+        .Busy,
+        .Assigned {
+            background: #dbe7ff;
+        }
+
+        .Completed,
+        .Idle {
+            background: #d9f2e0;
+        }
+
+        .Aborted,
+        .Dead {
+            background: #f6d6d2;
+        }
+
+        .Cancelled {
+            background: #e3e3e3;
+        }
+
+        .Queued,
+        .Pending {
+            background: #fff2c4;
+        }
+
+        .statistics {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+
+        .statistic {
+            min-width: 110px;
+            padding: 8px 14px;
+            border: 1px solid var(--border);
+        }
+
+            .statistic strong {
+                display: block;
+                font-size: 20px;
+            }
+
+        .muted {
+            color: var(--muted);
+        }
+
+        .text-right {
+            text-align: right;
+        }
+
+        .tools {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 8px;
+        }
+
+        progress {
+            width: 90px;
+            height: 10px;
+        }
+
+        dialog {
+            padding: 16px;
+            border: 1px solid var(--border);
+        }
+
+            dialog label {
+                display: block;
+                margin-bottom: 8px;
+            }
+    </style>
 </head>
+
 <body>
-<div id="err" hidden></div>
+    <div id="errorMessage" hidden></div>
 
-<section id="login" hidden>
-  <h3>RenderFarm – logowanie</h3>
-  <form id="loginForm">
-    <label>Nazwa użytkownika<input name="username" autocomplete="username" required></label>
-    <label>Hasło<input name="password" type="password" autocomplete="current-password" required></label>
-    <button>Zaloguj</button>
-  </form>
-  <p class="muted">Konta testowe: admin/admin, user/user</p>
-</section>
+    <section id="login" hidden>
+        <h3>RenderFarm – logowanie</h3>
 
-<section id="app" hidden>
-  <header>
-    <b>RenderFarm</b><span id="who" class="muted"></span><span class="sp"></span>
-    <button id="btnPwd">Zmień hasło</button><button id="btnLogout">Wyloguj</button>
-  </header>
-  <nav id="tabs"></nav>
-  <main>
-    <div id="tab-overview" hidden>
-      <h3>Stan farmy</h3><div id="stats" class="stats"></div>
-    </div>
+        <form id="loginForm">
+            <label>
+                Nazwa użytkownika
+                <input name="username" autocomplete="username" required>
+            </label>
 
-    <div id="tab-jobs" hidden>
-      <h3>Nowe zadanie</h3>
-      <form id="jobForm" class="row">
-        <label>Liczba klatek<input name="frameCount" type="number" value="100" min="1" required></label>
-        <label>Czas klatki<input name="frameTime" type="number" value="2" min="0.1" step="any" required></label>
-        <label>Priorytet (0–10)<input name="priority" type="number" value="1" min="0" max="10" required></label>
-        <label>Liczba węzłów<input name="requestedNodes" type="number" value="2" min="1" required></label>
-        <button>Utwórz zadanie</button>
-      </form>
-      <h3 id="jobsTitle">Moje zadania</h3>
-      <table><thead id="jobsHead"></thead><tbody id="jobsBody"></tbody></table>
-      <div id="jobDetails" hidden>
-        <h3 id="jobDetailsTitle"></h3>
-        <table><thead><tr><th>Podzadanie</th><th>Klatki</th><th>Status</th><th>Postęp</th><th>Węzeł</th><th>Próby</th><th>Wynik</th></tr></thead>
-        <tbody id="subBody"></tbody></table>
-      </div>
-    </div>
+            <label>
+                Hasło
+                <input name="password"
+                       type="password"
+                       autocomplete="current-password"
+                       required>
+            </label>
 
-    <div id="tab-nodes" hidden>
-      <h3>Dodaj węzły</h3>
-      <form id="nodeForm" class="row">
-        <label>Liczba<input name="count" type="number" value="3" min="1" max="50" required></label>
-        <label>Moc (1 = normalna)<input name="power" type="number" value="1" min="0.1" step="any" required></label>
-        <button>Dodaj</button>
-      </form>
-      <h3>Węzły</h3>
-      <div class="tools"><label>Opóźnienie dla „Zamroź/Zabij” (s): <input id="delay" type="number" value="0" min="0" style="width:70px"></label></div>
-      <table><thead><tr><th>Id</th><th>Stan</th><th>Moc</th><th>Zadanie</th><th>Podzadanie</th><th>Ostatni kontakt</th><th></th></tr></thead>
-      <tbody id="nodesBody"></tbody></table>
-    </div>
+            <button type="submit">Zaloguj</button>
+        </form>
 
-    <div id="tab-users" hidden>
-      <h3>Nowy użytkownik</h3>
-      <form id="userForm" class="row">
-        <label>Nazwa<input name="username" required></label>
-        <label>Hasło<input name="password" type="password" required></label>
-        <label>Rola<select name="role"><option value="User">Użytkownik</option><option value="Admin">Administrator</option></select></label>
-        <button>Utwórz</button>
-      </form>
-      <h3>Użytkownicy</h3>
-      <table><thead><tr><th>Id</th><th>Nazwa</th><th>Rola</th><th>Zadania</th><th></th></tr></thead><tbody id="usersBody"></tbody></table>
-    </div>
-  </main>
-</section>
+        <p class="muted">Konta testowe: admin/admin, user/user</p>
+    </section>
 
-<dialog id="dlgPwd">
-  <form id="pwdForm" method="dialog">
-    <h3 id="pwdTitle">Zmiana hasła</h3>
-    <label id="pwdCurWrap">Aktualne hasło<input name="current" type="password" autocomplete="current-password"></label>
-    <label>Nowe hasło<input name="next" type="password" autocomplete="new-password" required></label>
-    <button value="ok">Zapisz</button> <button value="cancel" type="button" id="pwdCancel">Anuluj</button>
-  </form>
-</dialog>
+    <section id="app" hidden>
+        <header>
+            <strong>RenderFarm</strong>
+            <span id="currentUser" class="muted"></span>
+            <span class="header-spacer"></span>
 
-<script>
-const $ = (s) => document.querySelector(s);
-const esc = (v) => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const L = { // etykiety
-  Queued:'W kolejce', Running:'W trakcie', Completed:'Ukończone', Aborted:'Przerwane', Cancelled:'Anulowane',
-  Pending:'Oczekuje', Assigned:'Przydzielone', Idle:'Wolny', Busy:'Zajęty', Dead:'Martwy', User:'Użytkownik', Admin:'Administrator'
-};
-const badge = (s) => `<span class="badge ${esc(s)}">${esc(L[s] || s)}</span>`;
-const fmt = (d) => d ? new Date(d).toLocaleString('pl-PL') : '–';
-const isFinished = (s) => ['Completed', 'Cancelled', 'Aborted'].includes(s);
+            <button id="changePasswordButton" type="button">Zmień hasło</button>
+            <button id="logoutButton" type="button">Wyloguj</button>
+        </header>
 
-let me = null, tab = null, selectedJob = null, pwdTarget = null, errTimer = null, busy = false;
+        <nav id="tabs"></nav>
 
-function showErr(msg) {
-  const el = $('#err'); el.textContent = msg; el.hidden = false;
-  clearTimeout(errTimer); errTimer = setTimeout(() => el.hidden = true, 5000);
-}
+        <main>
+            <div id="tab-overview" hidden>
+                <h3>Stan farmy</h3>
+                <div id="statistics" class="statistics"></div>
+            </div>
 
-async function api(method, url, body) {
-  let res;
-  try {
-    res = await fetch('/api' + url, {
-      method, headers: body !== undefined ? { 'Content-Type': 'application/json' } : {},
-      body: body !== undefined ? JSON.stringify(body) : undefined
-    });
-  } catch { throw new Error('Brak połączenia z serwerem.'); }
-  if (res.status === 401 && url !== '/auth/login') { me = null; showLogin(); throw new Error('Sesja wygasła – zaloguj się ponownie.'); }
-  if (res.status === 204 || res.status === 202) return null;
-  const data = await res.json().catch(() => null);
-  if (!res.ok) throw new Error(data?.error || `Błąd serwera (${res.status}).`);
-  return data;
-}
+            <div id="tab-jobs" hidden>
+                <h3>Nowe zadanie</h3>
 
-// akcja z obsluga bledu: pokazuje komunikat zamiast wywalac skrypt
-async function act(fn) {
-  try { await fn(); await refresh(); } catch (e) { showErr(e.message); }
-}
+                <form id="jobForm" class="inline-form">
+                    <label>
+                        Liczba klatek
+                        <input name="frameCount" type="number" value="100" min="1" required>
+                    </label>
 
-function showLogin() { $('#app').hidden = true; $('#login').hidden = false; }
+                    <label>
+                        Czas klatki
+                        <input name="frameTime" type="number" value="2" min="0.1" step="any" required>
+                    </label>
 
-function setupApp() {
-  $('#login').hidden = true; $('#app').hidden = false;
-  $('#who').textContent = `${me.username} (${L[me.role]})`;
-  const tabs = me.role === 'Admin'
-    ? [['overview', 'Przegląd'], ['jobs', 'Zadania'], ['nodes', 'Węzły'], ['users', 'Użytkownicy']]
-    : [['jobs', 'Moje zadania']];
-  $('#tabs').innerHTML = tabs.map(([k, t]) => `<button data-tab="${k}">${t}</button>`).join('');
-  selectedJob = null; selectTab(tabs[0][0]);
-}
+                    <label>
+                        Priorytet (0–10)
+                        <input name="priority" type="number" value="1" min="0" max="10" required>
+                    </label>
 
-function selectTab(name) {
-  tab = name;
-  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === name));
-  document.querySelectorAll('main > div').forEach(d => d.hidden = d.id !== 'tab-' + name);
-  refresh();
-}
+                    <label>
+                        Liczba węzłów
+                        <input name="requestedNodes" type="number" value="2" min="1" required>
+                    </label>
 
-async function refresh() {
-  if (busy || !me) return; busy = true;
-  try {
-    if (tab === 'overview') await loadOverview();
-    if (tab === 'jobs') await loadJobs();
-    if (tab === 'nodes') await loadNodes();
-    if (tab === 'users') await loadUsers();
-  } catch (e) { if (me) showErr(e.message); } finally { busy = false; }
-}
+                    <button type="submit">Utwórz zadanie</button>
+                </form>
 
-async function loadOverview() {
-  const s = await api('GET', '/admin/stats');
-  const items = [
-    ['Węzły wolne', s.nodesIdle], ['Węzły zajęte', s.nodesBusy], ['Węzły martwe', s.nodesDead],
-    ['Zadania w kolejce', s.jobsQueued], ['Zadania w trakcie', s.jobsRunning], ['Zadania ukończone', s.jobsCompleted],
-    ['Zadania przerwane', s.jobsAborted], ['Zadania anulowane', s.jobsCancelled],
-    ['Podzadania oczekujące', s.subTasksPending], ['Podzadania przydzielone', s.subTasksAssigned], ['Podzadania ukończone', s.subTasksCompleted]];
-  $('#stats').innerHTML = items.map(([n, v]) => `<div class="stat"><b>${v}</b>${n}</div>`).join('');
-}
+                <h3 id="jobsTitle">Moje zadania</h3>
 
-async function loadJobs() {
-  const admin = me.role === 'Admin';
-  $('#jobsTitle').textContent = admin ? 'Wszystkie zadania' : 'Moje zadania';
-  $('#jobsHead').innerHTML = `<tr><th>Id</th>${admin ? '<th>Właściciel</th>' : ''}<th>Status</th><th>Priorytet</th><th>Klatki</th><th>Węzły</th><th>Postęp</th><th>Utworzono</th><th></th></tr>`;
-  const jobs = await api('GET', '/jobs' + (admin ? '?all=true' : ''));
-  $('#jobsBody').innerHTML = jobs.map(j => `
-    <tr class="${j.id === selectedJob ? 'sel' : ''}">
-      <td>#${j.id}</td>${admin ? `<td>${esc(j.ownerName)}</td>` : ''}<td>${badge(j.status)}</td><td>${j.priority}</td>
-      <td>${j.frameCount} × ${j.frameTime}</td><td>${j.requestedNodes}</td>
-      <td><progress max="100" value="${j.progress}"></progress> ${Math.round(j.progress)}%</td><td>${fmt(j.createdAt)}</td>
-      <td class="right">
-        <button data-act="job-details" data-id="${j.id}">Szczegóły</button>
-        ${isFinished(j.status) ? `<button data-act="job-delete" data-id="${j.id}">Usuń</button>`
-                               : `<button data-act="job-cancel" data-id="${j.id}">Anuluj</button>`}
-      </td></tr>`).join('') || `<tr><td colspan="9" class="muted">Brak zadań.</td></tr>`;
-  if (selectedJob != null) await loadJobDetails();
-}
+                <table>
+                    <thead id="jobsHead"></thead>
+                    <tbody id="jobsBody"></tbody>
+                </table>
 
-async function loadJobDetails() {
-  try {
-    const d = await api('GET', '/jobs/' + selectedJob);
-    $('#jobDetails').hidden = false;
-    $('#jobDetailsTitle').textContent = `Zadanie #${d.job.id} – podzadania`;
-    $('#subBody').innerHTML = d.subTasks.map(s => `<tr><td>#${s.id}</td><td>${s.firstFrame}–${s.lastFrame}</td><td>${badge(s.status)}</td>
-      <td><progress max="100" value="${s.progress}"></progress> ${Math.round(s.progress)}%</td>
-      <td>${s.assignedNodeId ?? '–'}</td><td>${s.attempts}</td><td>${esc(s.result ?? '')}</td></tr>`).join('');
-  } catch { selectedJob = null; $('#jobDetails').hidden = true; } // zadanie usuniete
-}
+                <div id="jobDetails" hidden>
+                    <h3 id="jobDetailsTitle"></h3>
 
-async function loadNodes() {
-  const nodes = await api('GET', '/admin/nodes');
-  $('#nodesBody').innerHTML = nodes.map(n => `
-    <tr><td>#${n.id}</td><td>${badge(n.state)}</td><td>${n.power}</td><td>${n.jobId ? '#' + n.jobId : '–'}</td>
-    <td>${n.subTaskId ? '#' + n.subTaskId : '–'}</td><td>${fmt(n.lastSeen)}</td>
-    <td class="right">
-      <button data-act="node-freeze" data-id="${n.id}">Zamroź</button>
-      <button data-act="node-unfreeze" data-id="${n.id}">Odmroź</button>
-      <button data-act="node-kill" data-id="${n.id}">Zabij</button>
-      <button data-act="node-close" data-id="${n.id}">Zamknij</button>
-      ${n.state === 'Dead' ? `<button data-act="node-delete" data-id="${n.id}">Usuń</button>` : ''}
-    </td></tr>`).join('') || `<tr><td colspan="7" class="muted">Brak węzłów – dodaj je powyżej.</td></tr>`;
-}
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Podzadanie</th>
+                                <th>Klatki</th>
+                                <th>Status</th>
+                                <th>Postęp</th>
+                                <th>Węzeł</th>
+                                <th>Próby</th>
+                                <th>Wynik</th>
+                            </tr>
+                        </thead>
+                        <tbody id="subTasksBody"></tbody>
+                    </table>
+                </div>
+            </div>
 
-async function loadUsers() {
-  const users = await api('GET', '/admin/users');
-  $('#usersBody').innerHTML = users.map(u => `
-    <tr><td>#${u.id}</td><td>${esc(u.username)}</td>
-    <td><select data-act="user-role" data-id="${u.id}">
-      ${['User', 'Admin'].map(r => `<option value="${r}" ${r === u.role ? 'selected' : ''}>${L[r]}</option>`).join('')}</select></td>
-    <td>${u.jobCount}</td>
-    <td class="right"><button data-act="user-pwd" data-id="${u.id}" data-name="${esc(u.username)}">Ustaw hasło</button>
-    <button data-act="user-delete" data-id="${u.id}">Usuń</button></td></tr>`).join('');
-}
+            <div id="tab-nodes" hidden>
+                <h3>Dodaj węzły</h3>
 
-// --- zdarzenia ---
-$('#loginForm').addEventListener('submit', async (e) => {
-  e.preventDefault(); const f = new FormData(e.target);
-  try {
-    me = await api('POST', '/auth/login', { username: f.get('username'), password: f.get('password') });
-    e.target.reset(); setupApp();
-  } catch (err) { showErr(err.message); }
-});
-$('#btnLogout').onclick = async () => { await api('POST', '/auth/logout').catch(() => {}); me = null; showLogin(); };
-$('#tabs').addEventListener('click', (e) => { if (e.target.dataset.tab) selectTab(e.target.dataset.tab); });
+                <form id="nodeForm" class="inline-form">
+                    <label>
+                        Liczba
+                        <input name="count" type="number" value="3" min="1" max="50" required>
+                    </label>
 
-$('#jobForm').addEventListener('submit', (e) => { e.preventDefault(); const f = new FormData(e.target);
-  act(() => api('POST', '/jobs', { frameCount: +f.get('frameCount'), frameTime: +f.get('frameTime'),
-    priority: +f.get('priority'), requestedNodes: +f.get('requestedNodes') })); });
-$('#nodeForm').addEventListener('submit', (e) => { e.preventDefault(); const f = new FormData(e.target);
-  act(() => api('POST', '/admin/nodes', { count: +f.get('count'), power: +f.get('power') })); });
-$('#userForm').addEventListener('submit', (e) => { e.preventDefault(); const f = new FormData(e.target);
-  act(async () => { await api('POST', '/admin/users', { username: f.get('username'), password: f.get('password'), role: f.get('role') }); e.target.reset(); }); });
+                    <label>
+                        Moc (1 = normalna)
+                        <input name="power" type="number" value="1" min="0.1" step="any" required>
+                    </label>
 
-document.addEventListener('click', (e) => {
-  const b = e.target.closest('button[data-act]'); if (!b) return;
-  const id = +b.dataset.id, delay = () => ({ delaySeconds: +$('#delay').value || 0 });
-  switch (b.dataset.act) {
-    case 'job-details': selectedJob = id; return refresh();
-    case 'job-cancel': return act(() => api('POST', `/jobs/${id}/cancel`));
-    case 'job-delete': if (confirm(`Usunąć zadanie #${id}?`)) { if (selectedJob === id) { selectedJob = null; $('#jobDetails').hidden = true; } act(() => api('DELETE', '/jobs/' + id)); } return;
-    case 'node-freeze': return act(() => api('POST', `/admin/nodes/${id}/freeze`, delay()));
-    case 'node-unfreeze': return act(() => api('POST', `/admin/nodes/${id}/unfreeze`, {}));
-    case 'node-kill': return act(() => api('POST', `/admin/nodes/${id}/kill`, delay()));
-    case 'node-close': return act(() => api('POST', `/admin/nodes/${id}/close`, {}));
-    case 'node-delete': return act(() => api('DELETE', '/admin/nodes/' + id));
-    case 'user-delete': if (confirm(`Usunąć użytkownika #${id}?`)) act(() => api('DELETE', '/admin/users/' + id)); return;
-    case 'user-pwd': return openPwd(id, b.dataset.name);
-  }
-});
-document.addEventListener('change', (e) => {
-  if (e.target.dataset.act === 'user-role') act(() => api('PUT', '/admin/users/' + e.target.dataset.id, { role: e.target.value }));
-});
+                    <button type="submit">Dodaj</button>
+                </form>
 
-// dialog zmiany hasla: wlasne (pwdTarget=null) albo reczne ustawienie przez admina
-function openPwd(userId, name) {
-  pwdTarget = userId ?? null;
-  $('#pwdTitle').textContent = userId ? `Nowe hasło dla ${name}` : 'Zmiana hasła';
-  $('#pwdCurWrap').hidden = !!userId;
-  $('#pwdForm').reset(); $('#dlgPwd').showModal();
-}
-$('#btnPwd').onclick = () => openPwd(null);
-$('#pwdCancel').onclick = () => $('#dlgPwd').close();
-$('#pwdForm').addEventListener('submit', async (e) => {
-  if (e.submitter?.value !== 'ok') return;
-  const f = new FormData(e.target);
-  try {
-    if (pwdTarget) await api('PUT', '/admin/users/' + pwdTarget, { password: f.get('next') });
-    else await api('POST', '/auth/password', { currentPassword: f.get('current'), newPassword: f.get('next') });
-  } catch (err) { showErr(err.message); }
-});
+                <h3>Węzły</h3>
 
-// start: sprawdz czy sesja jeszcze trwa
-(async () => {
-  try { me = await api('GET', '/auth/me'); setupApp(); } catch { showLogin(); }
-  setInterval(refresh, 1500);
-})();
-</script>
+                <div class="tools">
+                    <label>
+                        Opóźnienie dla „Zamroź/Zabij” (s):
+                        <input id="delay" type="number" value="0" min="0" style="width: 70px">
+                    </label>
+                </div>
+
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Id</th>
+                            <th>Stan</th>
+                            <th>Moc</th>
+                            <th>Zadanie</th>
+                            <th>Podzadanie</th>
+                            <th>Ostatni kontakt</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody id="nodesBody"></tbody>
+                </table>
+            </div>
+
+            <div id="tab-users" hidden>
+                <h3>Nowy użytkownik</h3>
+
+                <form id="userForm" class="inline-form">
+                    <label>
+                        Nazwa
+                        <input name="username" required>
+                    </label>
+
+                    <label>
+                        Hasło
+                        <input name="password" type="password" required>
+                    </label>
+
+                    <label>
+                        Rola
+                        <select name="role">
+                            <option value="User">Użytkownik</option>
+                            <option value="Admin">Administrator</option>
+                        </select>
+                    </label>
+
+                    <button type="submit">Utwórz</button>
+                </form>
+
+                <h3>Użytkownicy</h3>
+
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Id</th>
+                            <th>Nazwa</th>
+                            <th>Rola</th>
+                            <th>Zadania</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody id="usersBody"></tbody>
+                </table>
+            </div>
+        </main>
+    </section>
+
+    <dialog id="passwordDialog">
+        <form id="passwordForm" method="dialog">
+            <h3 id="passwordDialogTitle">Zmiana hasła</h3>
+
+            <label id="currentPasswordWrapper">
+                Aktualne hasło
+                <input name="current" type="password" autocomplete="current-password">
+            </label>
+
+            <label>
+                Nowe hasło
+                <input name="next" type="password" autocomplete="new-password" required>
+            </label>
+
+            <button value="ok">Zapisz</button>
+            <button id="cancelPasswordButton" type="button">Anuluj</button>
+        </form>
+    </dialog>
+
+    <script>
+        // Krótki skrót do pobierania elementów z dokumentu.
+        const $ = (selector) => document.querySelector(selector);
+
+        // Dane z API trafiają do HTML w kilku miejscach. Escapowanie chroni
+        // przed potraktowaniem ich jako kodu HTML.
+        function escapeHtml(value) {
+            return String(value ?? '').replace(/[&<>"']/g, (character) => {
+                const replacements = {
+                    '&': '&amp;',
+                    '<': '&lt;',
+                    '>': '&gt;',
+                    '"': '&quot;',
+                    "'": '&#39;'
+                };
+
+                return replacements[character];
+            });
+        }
+
+        const statusLabels = {
+            Queued: 'W kolejce',
+            Running: 'W trakcie',
+            Completed: 'Ukończone',
+            Aborted: 'Przerwane',
+            Cancelled: 'Anulowane',
+            Pending: 'Oczekuje',
+            Assigned: 'Przydzielone',
+            Idle: 'Wolny',
+            Busy: 'Zajęty',
+            Dead: 'Martwy',
+            User: 'Użytkownik',
+            Admin: 'Administrator'
+        };
+
+        function createStatusBadge(status) {
+            const label = statusLabels[status] || status;
+
+            return `
+            <span class="status-badge ${escapeHtml(status)}">
+              ${escapeHtml(label)}
+            </span>
+          `;
+        }
+
+        function formatDate(date) {
+            return date ? new Date(date).toLocaleString('pl-PL') : '–';
+        }
+
+        function isJobFinished(status) {
+            return ['Completed', 'Cancelled', 'Aborted'].includes(status);
+        }
+
+        // Stan aplikacji przechowujemy w jednym miejscu, żeby łatwiej było
+        // kontrolować aktywną sesję, kartę i wybrane zadanie.
+        let currentUser = null;
+        let activeTab = null;
+        let selectedJobId = null;
+        let passwordTargetUserId = null;
+        let errorTimeout = null;
+        let isRefreshing = false;
+
+        function showError(message) {
+            const errorElement = $('#errorMessage');
+
+            errorElement.textContent = message;
+            errorElement.hidden = false;
+
+            clearTimeout(errorTimeout);
+            errorTimeout = setTimeout(() => {
+                errorElement.hidden = true;
+            }, 5000);
+        }
+
+        // Wspólna obsługa zapytań do backendu.
+        async function apiRequest(method, url, body) {
+            let response;
+
+            try {
+                response = await fetch('/api' + url, {
+                    method,
+                    headers: body !== undefined
+                        ? { 'Content-Type': 'application/json' }
+                        : {},
+                    body: body !== undefined ? JSON.stringify(body) : undefined
+                });
+            } catch {
+                throw new Error('Brak połączenia z serwerem.');
+            }
+
+            if (response.status === 401 && url !== '/auth/login') {
+                currentUser = null;
+                showLoginScreen();
+                throw new Error('Sesja wygasła – zaloguj się ponownie.');
+            }
+
+            if (response.status === 204 || response.status === 202) {
+                return null;
+            }
+
+            const responseData = await response.json().catch(() => null);
+
+            if (!response.ok) {
+                throw new Error(
+                    responseData?.error || `Błąd serwera (${response.status}).`
+                );
+            }
+
+            return responseData;
+        }
+
+        // Funkcja do akcji, po których widok powinien pobrać aktualne dane.
+        // Błędy pokazujemy użytkownikowi w komunikacie u góry strony.
+        async function performAction(action) {
+            try {
+                await action();
+                await refreshCurrentTab();
+            } catch (error) {
+                showError(error.message);
+            }
+        }
+
+        function showLoginScreen() {
+            $('#app').hidden = true;
+            $('#login').hidden = false;
+        }
+
+        function setupApplication() {
+            $('#login').hidden = true;
+            $('#app').hidden = false;
+
+            $('#currentUser').textContent =
+                `${currentUser.username} (${statusLabels[currentUser.role]})`;
+
+            const availableTabs = currentUser.role === 'Admin'
+                ? [
+                    ['overview', 'Przegląd'],
+                    ['jobs', 'Zadania'],
+                    ['nodes', 'Węzły'],
+                    ['users', 'Użytkownicy']
+                ]
+                : [
+                    ['jobs', 'Moje zadania']
+                ];
+
+            $('#tabs').innerHTML = availableTabs
+                .map(([key, title]) => `<button type="button" data-tab="${key}">${title}</button>`)
+                .join('');
+
+            selectedJobId = null;
+            selectTab(availableTabs[0][0]);
+        }
+
+        function selectTab(tabName) {
+            activeTab = tabName;
+
+            document.querySelectorAll('#tabs button').forEach((button) => {
+                button.classList.toggle('active', button.dataset.tab === tabName);
+            });
+
+            document.querySelectorAll('main > div').forEach((section) => {
+                section.hidden = section.id !== `tab-${tabName}`;
+            });
+
+            refreshCurrentTab();
+        }
+
+        async function refreshCurrentTab() {
+            if (isRefreshing || !currentUser) {
+                return;
+            }
+
+            isRefreshing = true;
+
+            try {
+                switch (activeTab) {
+                    case 'overview':
+                        await loadOverview();
+                        break;
+
+                    case 'jobs':
+                        await loadJobs();
+                        break;
+
+                    case 'nodes':
+                        await loadNodes();
+                        break;
+
+                    case 'users':
+                        await loadUsers();
+                        break;
+                }
+            } catch (error) {
+                if (currentUser) {
+                    showError(error.message);
+                }
+            } finally {
+                isRefreshing = false;
+            }
+        }
+
+        async function loadOverview() {
+            const statistics = await apiRequest('GET', '/admin/stats');
+
+            const items = [
+                ['Węzły wolne', statistics.nodesIdle],
+                ['Węzły zajęte', statistics.nodesBusy],
+                ['Węzły martwe', statistics.nodesDead],
+                ['Zadania w kolejce', statistics.jobsQueued],
+                ['Zadania w trakcie', statistics.jobsRunning],
+                ['Zadania ukończone', statistics.jobsCompleted],
+                ['Zadania przerwane', statistics.jobsAborted],
+                ['Zadania anulowane', statistics.jobsCancelled],
+                ['Podzadania oczekujące', statistics.subTasksPending],
+                ['Podzadania przydzielone', statistics.subTasksAssigned],
+                ['Podzadania ukończone', statistics.subTasksCompleted]
+            ];
+
+            $('#statistics').innerHTML = items.map(([label, value]) => `
+            <div class="statistic">
+              <strong>${value}</strong>
+              ${label}
+            </div>
+          `).join('');
+        }
+
+        async function loadJobs() {
+            const isAdmin = currentUser.role === 'Admin';
+
+            $('#jobsTitle').textContent = isAdmin
+                ? 'Wszystkie zadania'
+                : 'Moje zadania';
+
+            $('#jobsHead').innerHTML = `
+            <tr>
+              <th>Id</th>
+              ${isAdmin ? '<th>Właściciel</th>' : ''}
+              <th>Status</th>
+              <th>Priorytet</th>
+              <th>Klatki</th>
+              <th>Węzły</th>
+              <th>Postęp</th>
+              <th>Utworzono</th>
+              <th></th>
+            </tr>
+          `;
+
+            const jobs = await apiRequest(
+                'GET',
+                '/jobs' + (isAdmin ? '?all=true' : '')
+            );
+
+            $('#jobsBody').innerHTML = jobs.map((job) => `
+            <tr class="${job.id === selectedJobId ? 'selected' : ''}">
+              <td>#${job.id}</td>
+              ${isAdmin ? `<td>${escapeHtml(job.ownerName)}</td>` : ''}
+              <td>${createStatusBadge(job.status)}</td>
+              <td>${job.priority}</td>
+              <td>${job.frameCount} × ${job.frameTime}</td>
+              <td>${job.requestedNodes}</td>
+              <td>
+                <progress max="100" value="${job.progress}"></progress>
+                ${Math.round(job.progress)}%
+              </td>
+              <td>${formatDate(job.createdAt)}</td>
+              <td class="text-right">
+                <button type="button" data-action="job-details" data-id="${job.id}">
+                  Szczegóły
+                </button>
+
+                ${isJobFinished(job.status)
+                    ? `<button type="button" data-action="job-delete" data-id="${job.id}">Usuń</button>`
+                    : `<button type="button" data-action="job-cancel" data-id="${job.id}">Anuluj</button>`
+                }
+              </td>
+            </tr>
+          `).join('') || `
+            <tr>
+              <td colspan="9" class="muted">Brak zadań.</td>
+            </tr>
+          `;
+
+            if (selectedJobId !== null) {
+                await loadJobDetails();
+            }
+        }
+
+        async function loadJobDetails() {
+            try {
+                const details = await apiRequest('GET', '/jobs/' + selectedJobId);
+
+                $('#jobDetails').hidden = false;
+                $('#jobDetailsTitle').textContent =
+                    `Zadanie #${details.job.id} – podzadania`;
+
+                $('#subTasksBody').innerHTML = details.subTasks.map((subTask) => `
+              <tr>
+                <td>#${subTask.id}</td>
+                <td>${subTask.firstFrame}–${subTask.lastFrame}</td>
+                <td>${createStatusBadge(subTask.status)}</td>
+                <td>
+                  <progress max="100" value="${subTask.progress}"></progress>
+                  ${Math.round(subTask.progress)}%
+                </td>
+                <td>${subTask.assignedNodeId ?? '–'}</td>
+                <td>${subTask.attempts}</td>
+                <td>${escapeHtml(subTask.result ?? '')}</td>
+              </tr>
+            `).join('');
+            } catch {
+                // Zadanie mogło zostać usunięte, zanim udało się pobrać jego szczegóły.
+                selectedJobId = null;
+                $('#jobDetails').hidden = true;
+            }
+        }
+
+        async function loadNodes() {
+            const nodes = await apiRequest('GET', '/admin/nodes');
+
+            $('#nodesBody').innerHTML = nodes.map((node) => `
+            <tr>
+              <td>#${node.id}</td>
+              <td>${createStatusBadge(node.state)}</td>
+              <td>${node.power}</td>
+              <td>${node.jobId ? '#' + node.jobId : '–'}</td>
+              <td>${node.subTaskId ? '#' + node.subTaskId : '–'}</td>
+              <td>${formatDate(node.lastSeen)}</td>
+              <td class="text-right">
+                <button type="button" data-action="node-freeze" data-id="${node.id}">Zamroź</button>
+                <button type="button" data-action="node-unfreeze" data-id="${node.id}">Odmroź</button>
+                <button type="button" data-action="node-kill" data-id="${node.id}">Zabij</button>
+                <button type="button" data-action="node-close" data-id="${node.id}">Zamknij</button>
+
+                ${node.state === 'Dead'
+                    ? `<button type="button" data-action="node-delete" data-id="${node.id}">Usuń</button>`
+                    : ''
+                }
+              </td>
+            </tr>
+          `).join('') || `
+            <tr>
+              <td colspan="7" class="muted">Brak węzłów – dodaj je powyżej.</td>
+            </tr>
+          `;
+        }
+
+        async function loadUsers() {
+            const users = await apiRequest('GET', '/admin/users');
+
+            $('#usersBody').innerHTML = users.map((user) => `
+            <tr>
+              <td>#${user.id}</td>
+              <td>${escapeHtml(user.username)}</td>
+              <td>
+                <select data-action="user-role" data-id="${user.id}">
+                  ${['User', 'Admin'].map((role) => `
+                    <option value="${role}" ${role === user.role ? 'selected' : ''}>
+                      ${statusLabels[role]}
+                    </option>
+                  `).join('')}
+                </select>
+              </td>
+              <td>${user.jobCount}</td>
+              <td class="text-right">
+                <button
+                  type="button"
+                  data-action="user-password"
+                  data-id="${user.id}"
+                  data-name="${escapeHtml(user.username)}"
+                >
+                  Ustaw hasło
+                </button>
+
+                <button type="button" data-action="user-delete" data-id="${user.id}">
+                  Usuń
+                </button>
+              </td>
+            </tr>
+          `).join('');
+        }
+
+        // Logowanie użytkownika.
+        $('#loginForm').addEventListener('submit', async (event) => {
+            event.preventDefault();
+
+            const formData = new FormData(event.target);
+
+            try {
+                currentUser = await apiRequest('POST', '/auth/login', {
+                    username: formData.get('username'),
+                    password: formData.get('password')
+                });
+
+                event.target.reset();
+                setupApplication();
+            } catch (error) {
+                showError(error.message);
+            }
+        });
+
+        // Wylogowanie kończy sesję po stronie serwera i wraca do ekranu logowania.
+        $('#logoutButton').addEventListener('click', async () => {
+            await apiRequest('POST', '/auth/logout').catch(() => { });
+            currentUser = null;
+            showLoginScreen();
+        });
+
+        $('#tabs').addEventListener('click', (event) => {
+            const tabButton = event.target.closest('button[data-tab]');
+
+            if (tabButton) {
+                selectTab(tabButton.dataset.tab);
+            }
+        });
+
+        // Dodawanie nowego zadania renderowania.
+        $('#jobForm').addEventListener('submit', (event) => {
+            event.preventDefault();
+
+            const formData = new FormData(event.target);
+
+            performAction(() => apiRequest('POST', '/jobs', {
+                frameCount: Number(formData.get('frameCount')),
+                frameTime: Number(formData.get('frameTime')),
+                priority: Number(formData.get('priority')),
+                requestedNodes: Number(formData.get('requestedNodes'))
+            }));
+        });
+
+        // Dodawanie węzłów do farmy.
+        $('#nodeForm').addEventListener('submit', (event) => {
+            event.preventDefault();
+
+            const formData = new FormData(event.target);
+
+            performAction(() => apiRequest('POST', '/admin/nodes', {
+                count: Number(formData.get('count')),
+                power: Number(formData.get('power'))
+            }));
+        });
+
+        // Tworzenie konta użytkownika jest dostępne w panelu administratora.
+        $('#userForm').addEventListener('submit', (event) => {
+            event.preventDefault();
+
+            const formData = new FormData(event.target);
+
+            performAction(async () => {
+                await apiRequest('POST', '/admin/users', {
+                    username: formData.get('username'),
+                    password: formData.get('password'),
+                    role: formData.get('role')
+                });
+
+                event.target.reset();
+            });
+        });
+
+        // Obsługa przycisków w tabelach. Zdarzenie jest podpięte do dokumentu,
+        // ponieważ zawartość tabel jest tworzona ponownie po każdym odświeżeniu.
+        document.addEventListener('click', (event) => {
+            const button = event.target.closest('button[data-action]');
+
+            if (!button) {
+                return;
+            }
+
+            const action = button.dataset.action;
+            const id = Number(button.dataset.id);
+
+            const getDelay = () => ({
+                delaySeconds: Number($('#delay').value) || 0
+            });
+
+            switch (action) {
+                case 'job-details':
+                    selectedJobId = id;
+                    refreshCurrentTab();
+                    break;
+
+                case 'job-cancel':
+                    performAction(() => apiRequest('POST', `/jobs/${id}/cancel`));
+                    break;
+
+                case 'job-delete':
+                    if (confirm(`Usunąć zadanie #${id}?`)) {
+                        if (selectedJobId === id) {
+                            selectedJobId = null;
+                            $('#jobDetails').hidden = true;
+                        }
+
+                        performAction(() => apiRequest('DELETE', '/jobs/' + id));
+                    }
+                    break;
+
+                case 'node-freeze':
+                    performAction(() => apiRequest(
+                        'POST',
+                        `/admin/nodes/${id}/freeze`,
+                        getDelay()
+                    ));
+                    break;
+
+                case 'node-unfreeze':
+                    performAction(() => apiRequest(
+                        'POST',
+                        `/admin/nodes/${id}/unfreeze`,
+                        {}
+                    ));
+                    break;
+
+                case 'node-kill':
+                    performAction(() => apiRequest(
+                        'POST',
+                        `/admin/nodes/${id}/kill`,
+                        getDelay()
+                    ));
+                    break;
+
+                case 'node-close':
+                    performAction(() => apiRequest(
+                        'POST',
+                        `/admin/nodes/${id}/close`,
+                        {}
+                    ));
+                    break;
+
+                case 'node-delete':
+                    performAction(() => apiRequest('DELETE', '/admin/nodes/' + id));
+                    break;
+
+                case 'user-delete':
+                    if (confirm(`Usunąć użytkownika #${id}?`)) {
+                        performAction(() => apiRequest('DELETE', '/admin/users/' + id));
+                    }
+                    break;
+
+                case 'user-password':
+                    openPasswordDialog(id, button.dataset.name);
+                    break;
+            }
+        });
+
+        // Zmiana roli następuje od razu po wybraniu nowej wartości.
+        document.addEventListener('change', (event) => {
+            if (event.target.dataset.action === 'user-role') {
+                const userId = event.target.dataset.id;
+
+                performAction(() => apiRequest('PUT', '/admin/users/' + userId, {
+                    role: event.target.value
+                }));
+            }
+        });
+
+        function openPasswordDialog(userId, username) {
+            passwordTargetUserId = userId ?? null;
+
+            $('#passwordDialogTitle').textContent = userId
+                ? `Nowe hasło dla ${username}`
+                : 'Zmiana hasła';
+
+            $('#currentPasswordWrapper').hidden = Boolean(userId);
+            $('#passwordForm').reset();
+            $('#passwordDialog').showModal();
+        }
+
+        $('#changePasswordButton').addEventListener('click', () => {
+            openPasswordDialog(null);
+        });
+
+        $('#cancelPasswordButton').addEventListener('click', () => {
+            $('#passwordDialog').close();
+        });
+
+        $('#passwordForm').addEventListener('submit', async (event) => {
+            if (event.submitter?.value !== 'ok') {
+                return;
+            }
+
+            const formData = new FormData(event.target);
+
+            try {
+                if (passwordTargetUserId) {
+                    // Administrator ustawia hasło wybranemu użytkownikowi.
+                    await apiRequest(
+                        'PUT',
+                        '/admin/users/' + passwordTargetUserId,
+                        { password: formData.get('next') }
+                    );
+                } else {
+                    // Zwykła zmiana hasła wymaga podania obecnego hasła.
+                    await apiRequest('POST', '/auth/password', {
+                        currentPassword: formData.get('current'),
+                        newPassword: formData.get('next')
+                    });
+                }
+            } catch (error) {
+                showError(error.message);
+            }
+        });
+
+        // Przy uruchomieniu sprawdzamy, czy użytkownik ma jeszcze aktywną sesję.
+        // Potem odświeżamy aktualny widok co 1,5 sekundy.
+        (async function initializeApplication() {
+            try {
+                currentUser = await apiRequest('GET', '/auth/me');
+                setupApplication();
+            } catch {
+                showLoginScreen();
+            }
+
+            setInterval(refreshCurrentTab, 1500);
+        })();
+    </script>
 </body>
 </html>
