@@ -2,8 +2,6 @@ using RenderFarm.Logic;
 
 namespace RenderFarm.Web;
 
-//Uruchamia planiste w tle razem z aplikacja. Jesli petla planisty wywroci sie na wyjatku
-//(np. chwilowy problem z baza), logujemy i startujemy ja ponownie zamiast zostawic farme bez planisty.
 public sealed class SchedulerHostedService : BackgroundService
 {
     private readonly Scheduler _scheduler;
@@ -29,7 +27,7 @@ public sealed class SchedulerHostedService : BackgroundService
             }
             catch (Exception ex)
             {
-                _log.LogError(ex, "Petla planisty przerwana bledem - restart za 1 s.");
+                _log.LogError(ex, "Scheduler Loop Stopped With Error - restart in 1 s.");
                 try
                 {
                     await Task.Delay(TimeSpan.FromSeconds(1), ct);

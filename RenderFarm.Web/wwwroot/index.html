@@ -1,5 +1,6 @@
+
 <!doctype html>
-<html lang="pl">
+<html lang="en">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -12,26 +13,25 @@
     <div id="errorMessage" hidden></div>
 
     <section id="login" hidden>
-        <h3>RenderFarm – logowanie</h3>
+        <h3>RenderFarm – Login</h3>
 
         <form id="loginForm">
             <label>
-                Nazwa użytkownika
+                Username
                 <input name="username" autocomplete="username" required>
             </label>
 
             <label>
-                Hasło
+                Password
                 <input name="password"
                        type="password"
                        autocomplete="current-password"
                        required>
             </label>
 
-            <button type="submit">Zaloguj</button>
+            <button type="submit">Log In</button>
         </form>
 
-        <p class="muted">Konta testowe: admin/admin, user/user</p>
     </section>
 
     <section id="app" hidden>
@@ -40,46 +40,46 @@
             <span id="currentUser" class="muted"></span>
             <span class="header-spacer"></span>
 
-            <button id="changePasswordButton" type="button">Zmień hasło</button>
-            <button id="logoutButton" type="button">Wyloguj</button>
+            <button id="changePasswordButton" type="button">Change Password</button>
+            <button id="logoutButton" type="button">Log Out</button>
         </header>
 
         <nav id="tabs"></nav>
 
         <main>
             <div id="tab-overview" hidden>
-                <h3>Stan farmy</h3>
+                <h3>Farm Overview</h3>
                 <div id="statistics" class="statistics"></div>
             </div>
 
             <div id="tab-jobs" hidden>
-                <h3>Nowe zadanie</h3>
+                <h3>Create New Job</h3>
 
                 <form id="jobForm" class="inline-form">
                     <label>
-                        Liczba klatek
+                        Number of Frames
                         <input name="frameCount" type="number" value="100" min="1" required>
                     </label>
 
                     <label>
-                        Czas klatki
+                        Frame Time
                         <input name="frameTime" type="number" value="1" min="1" step="1" required>
                     </label>
 
                     <label>
-                        Priorytet (0–10)
+                        Priority (0–10)
                         <input name="priority" type="number" value="1" min="0" max="10" required>
                     </label>
 
                     <label>
-                        Liczba węzłów
+                        Number of Nodes
                         <input name="requestedNodes" type="number" value="2" min="1" required>
                     </label>
 
-                    <button type="submit">Utwórz zadanie</button>
+                    <button type="submit">Create Job</button>
                 </form>
 
-                <h3 id="jobsTitle">Moje zadania</h3>
+                <h3 id="jobsTitle">My Jobs</h3>
 
                 <table>
                     <thead id="jobsHead"></thead>
@@ -92,13 +92,13 @@
                     <table>
                         <thead>
                             <tr>
-                                <th>Podzadanie</th>
-                                <th>Klatki</th>
+                                <th>Subtask</th>
+                                <th>Frames</th>
                                 <th>Status</th>
-                                <th>Postęp</th>
-                                <th>Węzeł</th>
-                                <th>Próby</th>
-                                <th>Wynik</th>
+                                <th>Progress</th>
+                                <th>Node</th>
+                                <th>Attempts</th>
+                                <th>Result</th>
                             </tr>
                         </thead>
                         <tbody id="subTasksBody"></tbody>
@@ -107,27 +107,27 @@
             </div>
 
             <div id="tab-nodes" hidden>
-                <h3>Dodaj węzły</h3>
+                <h3>Add Nodes</h3>
 
                 <form id="nodeForm" class="inline-form">
                     <label>
-                        Liczba
+                        Quantity
                         <input name="count" type="number" value="1" min="1" max="50" required>
                     </label>
 
                     <label>
-                        Moc (1 = normalna)
+                        Power (1 = Normal)
                         <input name="power" type="number" value="1" min="0.1" step="0.1" required>
                     </label>
 
-                    <button type="submit">Dodaj</button>
+                    <button type="submit">Add Nodes</button>
                 </form>
 
-                <h3>Węzły</h3>
+                <h3>Nodes</h3>
 
                 <div class="tools">
                     <label>
-                        Opóźnienie zamrożenia lub zabicia węzła (s):
+                        Node Freeze or Kill Delay (s):
                         <input id="delay" type="number" value="0" min="0">
                     </label>
                 </div>
@@ -135,12 +135,12 @@
                 <table>
                     <thead>
                         <tr>
-                            <th>Id</th>
-                            <th>Stan</th>
-                            <th>Moc</th>
-                            <th>Zadanie</th>
-                            <th>Podzadanie</th>
-                            <th>Ostatni kontakt</th>
+                            <th>ID</th>
+                            <th>State</th>
+                            <th>Power</th>
+                            <th>Job</th>
+                            <th>Subtask</th>
+                            <th>Last Seen</th>
                             <th></th>
                         </tr>
                     </thead>
@@ -149,39 +149,39 @@
             </div>
 
             <div id="tab-users" hidden>
-                <h3>Nowy użytkownik</h3>
+                <h3>Create New User</h3>
 
                 <form id="userForm" class="inline-form">
                     <label>
-                        Nazwa
+                        Username
                         <input name="username" required>
                     </label>
 
                     <label>
-                        Hasło
+                        Password
                         <input name="password" type="password" required>
                     </label>
 
                     <label>
-                        Rola
+                        Role
                         <select name="role">
-                            <option value="User">Użytkownik</option>
+                            <option value="User">User</option>
                             <option value="Admin">Administrator</option>
                         </select>
                     </label>
 
-                    <button type="submit">Utwórz</button>
+                    <button type="submit">Create User</button>
                 </form>
 
-                <h3>Użytkownicy</h3>
+                <h3>Users</h3>
 
                 <table>
                     <thead>
                         <tr>
-                            <th>Id</th>
-                            <th>Nazwa</th>
-                            <th>Rola</th>
-                            <th>Zadania</th>
+                            <th>ID</th>
+                            <th>Username</th>
+                            <th>Role</th>
+                            <th>Jobs</th>
                             <th></th>
                         </tr>
                     </thead>
@@ -193,20 +193,20 @@
 
     <dialog id="passwordDialog">
         <form id="passwordForm" method="dialog">
-            <h3 id="passwordDialogTitle">Zmiana hasła</h3>
+            <h3 id="passwordDialogTitle">Change Password</h3>
 
             <label id="currentPasswordWrapper">
-                Aktualne hasło
+                Current Password
                 <input name="current" type="password" autocomplete="current-password">
             </label>
 
             <label>
-                Nowe hasło
+                New Password
                 <input name="next" type="password" autocomplete="new-password" required>
             </label>
 
-            <button value="ok">Zapisz</button>
-            <button id="cancelPasswordButton" type="button">Anuluj</button>
+            <button value="ok">Save</button>
+            <button id="cancelPasswordButton" type="button">Cancel</button>
         </form>
     </dialog>
 

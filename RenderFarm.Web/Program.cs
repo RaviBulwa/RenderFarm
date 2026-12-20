@@ -1,3 +1,4 @@
+
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Diagnostics;
@@ -26,7 +27,7 @@ else
 {
     var configured = config["Persistence:DatabasePath"];
     dbPath = Path.GetFullPath(string.IsNullOrWhiteSpace(configured)
-        ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "renderfarm.db")
+        ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "RenderFarm", "renderfarm.db")
         : configured);
     if (Directory.Exists(dbPath) || dbPath.EndsWith(Path.DirectorySeparatorChar))
         dbPath = Path.Combine(dbPath, "renderfarm.db");
@@ -66,7 +67,7 @@ services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(new Js
 
 var app = builder.Build();
 if (dbPath != null)
-    app.Logger.LogInformation("Baza danych: {Path}", dbPath);
+    app.Logger.LogInformation("Database: {Path}", dbPath);
 
 app.UseExceptionHandler(errorApp => errorApp.Run(async ctx =>
 {
@@ -77,12 +78,12 @@ app.UseExceptionHandler(errorApp => errorApp.Run(async ctx =>
         UnauthorizedAccessException => (403, ex.Message),
         ArgumentException => (400, ex.Message),
         InvalidOperationException => (409, ex.Message),
-        BadHttpRequestException bad => (bad.StatusCode, "Nieprawidłowe żądanie (sprawdź format danych)."),
-        _ => (500, "Wewnętrzny błąd serwera.")
+        BadHttpRequestException bad => (bad.StatusCode, "Invalid request (check the data format)."),
+        _ => (500, "Internal server error.")
     };
     if (status == 500)
     {
-        app.Logger.LogError(ex, "Nieobsluzony wyjatek w {Path}", ctx.Request.Path);
+        app.Logger.LogError(ex, "Unhandled exception at {Path}", ctx.Request.Path);
     }
     ctx.Response.StatusCode = status;
     await ctx.Response.WriteAsJsonAsync(new ErrorBody(message));
@@ -98,11 +99,11 @@ if (users.GetAll().Count == 0)
 {
     users.Add(new User { Username = "admin", PasswordHash = PasswordHasher.Hash("admin"), Role = UserRole.Admin });
     users.Add(new User { Username = "user", PasswordHash = PasswordHasher.Hash("user"), Role = UserRole.User });
-    app.Logger.LogWarning("Baza byla pusta - utworzono konta testowe admin/admin oraz user/user.");
+    app.Logger.LogWarning("The database was empty - default test accounts admin/admin and user/user have been created.");
 }
 
 var (nodesRemoved, requeued) = app.Services.GetRequiredService<RecoveryService>().Run();
-app.Logger.LogInformation("Odtworzenie stanu: usunieto {Nodes} starych wezlow, {Tasks} podzadan wrocilo do kolejki.",
+app.Logger.LogInformation("State recovery: removed {Nodes} stale nodes, {Tasks} subtasks returned to the queue.",
     nodesRemoved, requeued);
 
 app.UseDefaultFiles();

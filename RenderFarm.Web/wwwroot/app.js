@@ -1,7 +1,7 @@
 const $ = (selector) => document.querySelector(selector);
 
-// Dane z API trafiają do HTML w kilku miejscach. Escapowanie chroni
-// przed potraktowaniem ich jako kodu HTML.
+// API data is inserted into HTML in several places. Escaping protects
+// against treating it as HTML code.
 function escapeHtml(value) {
     return String(value ?? '').replace(/[&<>"']/g, (character) => {
         const replacements = {
@@ -17,17 +17,17 @@ function escapeHtml(value) {
 }
 
 const statusLabels = {
-    Queued: 'W kolejce',
-    Running: 'W trakcie',
-    Completed: 'Ukończone',
-    Aborted: 'Przerwane',
-    Cancelled: 'Anulowane',
-    Pending: 'Oczekuje',
-    Assigned: 'Przydzielone',
-    Idle: 'Wolny',
-    Busy: 'Zajęty',
-    Dead: 'Martwy',
-    User: 'Użytkownik',
+    Queued: 'Queued',
+    Running: 'Running',
+    Completed: 'Completed',
+    Aborted: 'Aborted',
+    Cancelled: 'Cancelled',
+    Pending: 'Pending',
+    Assigned: 'Assigned',
+    Idle: 'Idle',
+    Busy: 'Busy',
+    Dead: 'Dead',
+    User: 'User',
     Admin: 'Administrator'
 };
 
@@ -42,7 +42,7 @@ function createStatusBadge(status) {
 }
 
 function formatDate(date) {
-    return date ? new Date(date).toLocaleString('pl-PL') : '–';
+    return date ? new Date(date).toLocaleString('en-GB') : '–';
 }
 
 function isJobFinished(status) {
@@ -80,13 +80,13 @@ async function apiRequest(method, url, body) {
             body: body !== undefined ? JSON.stringify(body) : undefined
         });
     } catch {
-        throw new Error('Brak połączenia z serwerem.');
+        throw new Error('Unable to connect to the server.');
     }
 
     if (response.status === 401 && url !== '/auth/login') {
         currentUser = null;
         showLoginScreen();
-        throw new Error('Sesja wygasła – zaloguj się ponownie.');
+        throw new Error('Your session has expired. Please log in again.');
     }
 
     if (response.status === 204 || response.status === 202) {
@@ -97,7 +97,7 @@ async function apiRequest(method, url, body) {
 
     if (!response.ok) {
         throw new Error(
-            responseData?.error || `Błąd serwera (${response.status}).`
+            responseData?.error || `Server error (${response.status}).`
         );
     }
 
@@ -127,13 +127,13 @@ function setupApplication() {
 
     const availableTabs = currentUser.role === 'Admin'
         ? [
-            ['overview', 'Przegląd'],
-            ['jobs', 'Zadania'],
-            ['nodes', 'Węzły'],
-            ['users', 'Użytkownicy']
+            ['overview', 'Overview'],
+            ['jobs', 'Jobs'],
+            ['nodes', 'Nodes'],
+            ['users', 'Users']
         ]
         : [
-            ['jobs', 'Moje zadania']
+            ['jobs', 'My Jobs']
         ];
 
     $('#tabs').innerHTML = availableTabs
@@ -196,17 +196,17 @@ async function loadOverview() {
     const statistics = await apiRequest('GET', '/admin/stats');
 
     const items = [
-        ['Węzły wolne', statistics.nodesIdle],
-        ['Węzły zajęte', statistics.nodesBusy],
-        ['Węzły martwe', statistics.nodesDead],
-        ['Zadania w kolejce', statistics.jobsQueued],
-        ['Zadania w trakcie', statistics.jobsRunning],
-        ['Zadania ukończone', statistics.jobsCompleted],
-        ['Zadania przerwane', statistics.jobsAborted],
-        ['Zadania anulowane', statistics.jobsCancelled],
-        ['Podzadania oczekujące', statistics.subTasksPending],
-        ['Podzadania przydzielone', statistics.subTasksAssigned],
-        ['Podzadania ukończone', statistics.subTasksCompleted]
+        ['Idle Nodes', statistics.nodesIdle],
+        ['Busy Nodes', statistics.nodesBusy],
+        ['Dead Nodes', statistics.nodesDead],
+        ['Queued Jobs', statistics.jobsQueued],
+        ['Running Jobs', statistics.jobsRunning],
+        ['Completed Jobs', statistics.jobsCompleted],
+        ['Aborted Jobs', statistics.jobsAborted],
+        ['Cancelled Jobs', statistics.jobsCancelled],
+        ['Pending Subtasks', statistics.subTasksPending],
+        ['Assigned Subtasks', statistics.subTasksAssigned],
+        ['Completed Subtasks', statistics.subTasksCompleted]
     ];
 
     $('#statistics').innerHTML = items.map(([label, value]) => `
@@ -221,19 +221,19 @@ async function loadJobs() {
     const isAdmin = currentUser.role === 'Admin';
 
     $('#jobsTitle').textContent = isAdmin
-        ? 'Wszystkie zadania'
-        : 'Moje zadania';
+        ? 'All Jobs'
+        : 'My Jobs';
 
     $('#jobsHead').innerHTML = `
     <tr>
-      <th>Id</th>
-      ${isAdmin ? '<th>Właściciel</th>' : ''}
+      <th>ID</th>
+      ${isAdmin ? '<th>Owner</th>' : ''}
       <th>Status</th>
-      <th>Priorytet</th>
-      <th>Klatki</th>
-      <th>Węzły</th>
-      <th>Postęp</th>
-      <th>Utworzono</th>
+      <th>Priority</th>
+      <th>Frames</th>
+      <th>Nodes</th>
+      <th>Progress</th>
+      <th>Created</th>
       <th></th>
     </tr>
   `;
@@ -258,18 +258,18 @@ async function loadJobs() {
       <td>${formatDate(job.createdAt)}</td>
       <td class="text-right">
         <button type="button" data-action="job-details" data-id="${job.id}">
-          Szczegóły
+          Details
         </button>
 
         ${isJobFinished(job.status)
-            ? `<button type="button" data-action="job-delete" data-id="${job.id}">Usuń</button>`
-            : `<button type="button" data-action="job-cancel" data-id="${job.id}">Anuluj</button>`
+            ? `<button type="button" data-action="job-delete" data-id="${job.id}">Delete</button>`
+            : `<button type="button" data-action="job-cancel" data-id="${job.id}">Cancel</button>`
         }
       </td>
     </tr>
   `).join('') || `
     <tr>
-      <td colspan="9" class="muted">Brak zadań.</td>
+      <td colspan="9" class="muted">No jobs found.</td>
     </tr>
   `;
 
@@ -284,7 +284,7 @@ async function loadJobDetails() {
 
         $('#jobDetails').hidden = false;
         $('#jobDetailsTitle').textContent =
-            `Zadanie #${details.job.id} – podzadania`;
+            `Job #${details.job.id} – Subtasks`;
 
         $('#subTasksBody').innerHTML = details.subTasks.map((subTask) => `
       <tr>
@@ -318,20 +318,20 @@ async function loadNodes() {
       <td>${node.subTaskId ? '#' + node.subTaskId : '–'}</td>
       <td>${formatDate(node.lastSeen)}</td>
       <td class="text-right">
-        <button type="button" data-action="node-freeze" data-id="${node.id}">Zamroź</button>
-        <button type="button" data-action="node-unfreeze" data-id="${node.id}">Odmroź</button>
-        <button type="button" data-action="node-kill" data-id="${node.id}">Zabij</button>
-        <button type="button" data-action="node-close" data-id="${node.id}">Zamknij</button>
+        <button type="button" data-action="node-freeze" data-id="${node.id}">Freeze</button>
+        <button type="button" data-action="node-unfreeze" data-id="${node.id}">Unfreeze</button>
+        <button type="button" data-action="node-kill" data-id="${node.id}">Kill</button>
+        <button type="button" data-action="node-close" data-id="${node.id}">Close</button>
 
         ${node.state === 'Dead'
-            ? `<button type="button" data-action="node-delete" data-id="${node.id}">Usuń</button>`
+            ? `<button type="button" data-action="node-delete" data-id="${node.id}">Delete</button>`
             : ''
         }
       </td>
     </tr>
   `).join('') || `
     <tr>
-      <td colspan="7" class="muted">Brak węzłów – dodaj je powyżej.</td>
+      <td colspan="7" class="muted">No nodes found. Add nodes above.</td>
     </tr>
   `;
 }
@@ -360,11 +360,11 @@ async function loadUsers() {
           data-id="${user.id}"
           data-name="${escapeHtml(user.username)}"
         >
-          Ustaw hasło
+          Set Password
         </button>
 
         <button type="button" data-action="user-delete" data-id="${user.id}">
-          Usuń
+          Delete
         </button>
       </td>
     </tr>
@@ -443,8 +443,8 @@ $('#userForm').addEventListener('submit', (event) => {
     });
 });
 
-// Obsługa przycisków w tabelach. Zdarzenie jest podpięte do dokumentu,
-// ponieważ zawartość tabel jest tworzona ponownie po każdym odświeżeniu.
+// Handle table buttons. The event listener is attached to the document
+// because table contents are recreated after every refresh.
 document.addEventListener('click', (event) => {
     const button = event.target.closest('button[data-action]');
 
@@ -470,7 +470,7 @@ document.addEventListener('click', (event) => {
             break;
 
         case 'job-delete':
-            if (confirm(`Usunąć zadanie #${id}?`)) {
+            if (confirm(`Are you sure you want to delete job #${id}?`)) {
                 if (selectedJobId === id) {
                     selectedJobId = null;
                     $('#jobDetails').hidden = true;
@@ -517,7 +517,7 @@ document.addEventListener('click', (event) => {
             break;
 
         case 'user-delete':
-            if (confirm(`Usunąć użytkownika #${id}?`)) {
+            if (confirm(`Are you sure you want to delete user #${id}?`)) {
                 performAction(() => apiRequest('DELETE', '/admin/users/' + id));
             }
             break;
@@ -542,8 +542,8 @@ function openPasswordDialog(userId, username) {
     passwordTargetUserId = userId ?? null;
 
     $('#passwordDialogTitle').textContent = userId
-        ? `Nowe hasło dla ${username}`
-        : 'Zmiana hasła';
+        ? `New Password for ${username}`
+        : 'Change Password';
 
     $('#currentPasswordWrapper').hidden = Boolean(userId);
     $('#passwordForm').reset();

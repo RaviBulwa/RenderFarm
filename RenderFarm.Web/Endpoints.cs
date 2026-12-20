@@ -1,3 +1,4 @@
+
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -11,20 +12,21 @@ public static class Endpoints
     private const string Scheme = CookieAuthenticationDefaults.AuthenticationScheme;
     private const string UserKey = "rf.user";
 
-    //Zalogowany uzytkownik, wczytany swiezo z bazy przez filtr (dzieki temu zmiana roli / usuniecie konta
-    //dziala od razu, a nie dopiero po wygasnieciu ciasteczka).
+    // The currently authenticated user, freshly loaded from the database by the filter.
+    // This ensures that role changes or account deletion take effect immediately,
+    // rather than only after the authentication cookie expires.
     private static User Me(this HttpContext http) => (User)http.Items[UserKey]!;
 
     public static void MapApi(this WebApplication app)
     {
         var api = app.MapGroup("/api");
 
-        // --- Logowanie ---
+        // --- Authentication ---
         api.MapPost("/auth/login", async (LoginRequest req, AuthService auth, HttpContext http) =>
         {
             var user = auth.Login(req.Username ?? "", req.Password ?? "");
             if (user == null)
-                return Results.Json(new ErrorBody("Nieprawidłowa nazwa użytkownika lub hasło."), statusCode: 401);
+                return Results.Json(new ErrorBody("Invalid username or password."), statusCode: 401);
 
             var identity = new ClaimsIdentity(
                 new[] { new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()) }, Scheme);
@@ -48,14 +50,14 @@ public static class Endpoints
             return Results.NoContent();
         });
 
-        // --- Zadania (uzytkownik widzi swoje, administrator wszystkie) ---
+        // --- Jobs (users can see their own jobs, administrators can see all jobs) ---
         var jobs = authed.MapGroup("/jobs");
 
         jobs.MapGet("", (HttpContext http, JobService svc, IUserRepository users, bool? all) =>
         {
             var me = http.Me();
             if (all == true && me.Role != UserRole.Admin)
-                throw new UnauthorizedAccessException("Lista wszystkich zadań wymaga uprawnień administratora.");
+                throw new UnauthorizedAccessException("Viewing all jobs requires administrator privileges.");
 
             var list = all == true ? svc.GetAllJobs() : svc.GetJobsOf(me.Id);
             var names = OwnerNames(users);
@@ -88,7 +90,7 @@ public static class Endpoints
             return Results.NoContent();
         });
 
-        // --- Administrator ---
+        // --- Administration ---
         var admin = api.MapGroup("/admin").AddEndpointFilter((c, n) => Guard(c, n, admin: true));
 
         admin.MapGet("/stats", (StatsService stats) => Results.Ok(stats.Get()));
@@ -99,7 +101,7 @@ public static class Endpoints
         admin.MapPost("/nodes", (SpawnNodesRequest req, AdminService svc) =>
         {
             svc.SpawnNodes(req.Count, new NodeSpec(req.Power));
-            return Results.Accepted(); //wezly rejestruja sie asynchronicznie (HI/WELCOME)
+            return Results.Accepted(); // Nodes register asynchronously (HI/WELCOME).
         });
 
         admin.MapPost("/nodes/{id:int}/close", (int id, AdminService svc) =>
@@ -158,14 +160,15 @@ public static class Endpoints
     {
         var seconds = req?.DelaySeconds ?? 0;
         if (double.IsNaN(seconds) || double.IsInfinity(seconds))
-            throw new ArgumentException("Opóźnienie musi być liczbą.");
+            throw new ArgumentException("Delay must be a valid number.");
         return TimeSpan.FromSeconds(Math.Clamp(seconds, -1, AdminService.MaxDelaySeconds + 1));
     }
 
     private static Dictionary<int, string> OwnerNames(IUserRepository users)
         => users.GetAll().ToDictionary(u => u.Id, u => u.Username);
 
-    //Filtr: wymaga zalogowania (i opcjonalnie roli administratora).
+    // Authentication filter: requires the user to be logged in
+    // and optionally requires administrator privileges.
     private static async ValueTask<object?> Guard(EndpointFilterInvocationContext ctx, EndpointFilterDelegate next, bool admin)
     {
         var http = ctx.HttpContext;
@@ -178,12 +181,12 @@ public static class Endpoints
 
         if (user == null)
         {
-            if (claim != null) await http.SignOutAsync(Scheme); //konto usuniete - wyczysc ciasteczko
-            return Results.Json(new ErrorBody("Wymagane logowanie."), statusCode: 401);
+            if (claim != null) await http.SignOutAsync(Scheme); // Account deleted - clear the authentication cookie.
+            return Results.Json(new ErrorBody("Authentication required."), statusCode: 401);
         }
         if (admin && user.Role != UserRole.Admin)
         {
-            return Results.Json(new ErrorBody("Ta operacja wymaga uprawnień administratora."), statusCode: 403);
+            return Results.Json(new ErrorBody("This operation requires administrator privileges."), statusCode: 403);
         }
 
         http.Items[UserKey] = user;
