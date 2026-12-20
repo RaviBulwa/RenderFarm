@@ -16,13 +16,11 @@ public static class SqliteServiceCollectionExtensions
         return services;
     }
 
-    //Tworzy baze i tabele jesli ich nie ma. (Na etapie prototypu zamiast migracji EF - patrz README.)
     public static void InitializeSqliteDatabase(this IServiceProvider services)
     {
         var factory = services.GetRequiredService<IDbContextFactory<RenderFarmDbContext>>();
         using var db = factory.CreateDbContext();
         db.Database.EnsureCreated();
-        //WAL: planista (zapisy co 100 ms) nie blokuje odczytow z zapytan HTTP.
         db.Database.ExecuteSqlRaw("PRAGMA journal_mode=WAL;");
     }
 }
