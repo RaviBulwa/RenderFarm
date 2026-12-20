@@ -377,7 +377,13 @@ public sealed class Scheduler
             pending.Remove(next);
 
             var subTask = next.SubTask;
-            var job = next.Job;
+            //Zadanie mogl anulowac uzytkownik juz po zbudowaniu listy "pending" (z prawdziwa baza to realne),
+            //wiec przed przydzialem czytamy je jeszcze raz - inaczej zapis "Running" nadpisalby "Cancelled".
+            var job = _jobs.GetById(subTask.JobId);
+            if (job == null || job.Status is not (JobStatus.Queued or JobStatus.Running))
+            {
+                continue;
+            }
 
             subTask.Status = SubTaskStatus.Assigned;
             subTask.AssignedNodeId = node.Id;

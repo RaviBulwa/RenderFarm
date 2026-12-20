@@ -86,7 +86,7 @@ public sealed class ConsoleUi
                 ReadInt("Requested nodes", 2));
             Console.WriteLine($"Created job #{created.Job.Id} split into {created.SubTaskCount} subtask(s).");
         }
-        catch (ArgumentOutOfRangeException ex)
+        catch (ArgumentException ex)
         {
             Console.WriteLine($"Invalid input: {ex.Message}");
         }

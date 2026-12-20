@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <ItemGroup>
+    <ProjectReference Include="..\RenderFarm.Domain\RenderFarm.Domain.csproj" />
+    <ProjectReference Include="..\RenderFarm.Protocol\RenderFarm.Protocol.csproj" />
+    <ProjectReference Include="..\RenderFarm.Data\RenderFarm.Data.csproj" />
+    <ProjectReference Include="..\RenderFarm.Data.Sqlite\RenderFarm.Data.Sqlite.csproj" />
+    <ProjectReference Include="..\RenderFarm.Logic\RenderFarm.Logic.csproj" />
+    <ProjectReference Include="..\RenderFarm.Orchestration\RenderFarm.Orchestration.csproj" />
+  </ItemGroup>
+</Project>
