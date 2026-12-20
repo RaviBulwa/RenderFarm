@@ -5,10 +5,8 @@ namespace RenderFarm.Logic;
 public sealed record JobInfo(RenderJob Job, int SubTaskCount, double Progress);
 public sealed record JobDetails(JobInfo Info, IReadOnlyList<SubTask> SubTasks);
 
-//Tworzenie zadan, ich przegladanie, anulowanie i usuwanie
 public sealed class JobService
 {
-    //Limity walidacji (chronia przed przypadkowym zlecaniem absurdalnie duzych zadan)
     public const int MaxFrameCount = 100_000;
     public const double MaxFrameTime = 1000;
     public const int MaxPriority = 10;
@@ -28,13 +26,13 @@ public sealed class JobService
     public JobInfo CreateJob(int ownerId, int frameCount, double frameTime, int priority, int requestedNodes)
     {
         if (frameCount is < 1 or > MaxFrameCount)
-            throw new ArgumentException($"Liczba klatek musi być z zakresu 1–{MaxFrameCount}.");
+            throw new ArgumentException($"Frame count must be between 1 and {MaxFrameCount}.");
         if (!(frameTime > 0) || frameTime > MaxFrameTime)
-            throw new ArgumentException($"Czas klatki musi być większy od 0 i nie większy niż {MaxFrameTime}.");
+            throw new ArgumentException($"Frame time must be greater than 0 and at most {MaxFrameTime}.");
         if (priority is < 0 or > MaxPriority)
-            throw new ArgumentException($"Priorytet musi być z zakresu 0–{MaxPriority}.");
+            throw new ArgumentException($"Priority must be between 0 and {MaxPriority}.");
         if (requestedNodes is < 1 or > MaxRequestedNodes)
-            throw new ArgumentException($"Liczba węzłów musi być z zakresu 1–{MaxRequestedNodes}.");
+            throw new ArgumentException($"Number of nodes must be between 1 and {MaxRequestedNodes}.");
 
         var job = new RenderJob
         {
@@ -63,8 +61,6 @@ public sealed class JobService
     public IReadOnlyList<JobInfo> GetAllJobs()
         => _jobs.GetAll().Select(ToInfo).ToList();
 
-    //Wlasciciel widzi swoje zadanie, administrator wszystkie. Dla cudzego zadania zwracamy "nie znaleziono",
-    //zeby nie ujawniac czy takie id istnieje.
     public JobDetails GetJob(User actor, int jobId)
     {
         var job = RequireAccessible(actor, jobId);
@@ -72,7 +68,6 @@ public sealed class JobService
         return new JobDetails(ToInfo(job), subTasks);
     }
 
-    //Wersja z Prototypu #1 (konsola): zwraca false zamiast wyjatku.
     public bool CancelJob(int userId, int jobId)
     {
         var job = _jobs.GetById(jobId);
@@ -81,31 +76,29 @@ public sealed class JobService
         job.Status = JobStatus.Cancelled;
         job.FinishedAt = DateTime.UtcNow;
         _jobs.Update(job);
-        return true;   // planista zatrzyma podzadania w kolejnym obiegu petli
+        return true;
     }
 
     public void CancelJob(User actor, int jobId)
     {
         var job = RequireAccessible(actor, jobId);
         if (job.IsFinished())
-            throw new InvalidOperationException("To zadanie jest już zakończone.");
+            throw new InvalidOperationException("This job has already finished.");
 
         job.Status = JobStatus.Cancelled;
         job.FinishedAt = DateTime.UtcNow;
         _jobs.Update(job);
     }
 
-    //Usuwanie zakonczonych zadan (z podzadaniami). Nie usuwamy dopoki planista nie zwolni wezlow -
-    //inaczej wezel skonczylby prace "w prozni" i zostal zablokowany jako Busy.
     public void DeleteJob(User actor, int jobId)
     {
         var job = RequireAccessible(actor, jobId);
         if (!job.IsFinished())
-            throw new InvalidOperationException("Można usunąć tylko zakończone zadanie. Najpierw je anuluj.");
+            throw new InvalidOperationException("Only a finished job can be deleted. Cancel it first.");
 
         var subTasks = _subTasks.GetByJob(jobId);
         if (subTasks.Any(s => s.Status == SubTaskStatus.Assigned))
-            throw new InvalidOperationException("Planista jeszcze zatrzymuje to zadanie na węzłach. Spróbuj za chwilę.");
+            throw new InvalidOperationException("The scheduler is still stopping this job on its nodes. Try again in a moment.");
 
         foreach (var subTask in subTasks)
         {
@@ -118,7 +111,7 @@ public sealed class JobService
     {
         var job = _jobs.GetById(jobId);
         if (job == null || (job.OwnerId != actor.Id && actor.Role != UserRole.Admin))
-            throw new KeyNotFoundException("Nie znaleziono zadania.");
+            throw new KeyNotFoundException("Job not found.");
         return job;
     }
 

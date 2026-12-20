@@ -22,7 +22,7 @@ public class EfRepository<T> : IRepository<T> where T : class, IEntity
         }
         catch (DbUpdateException ex)
         {
-            throw new InvalidOperationException("Operacja narusza ograniczenia bazy danych (np. duplikat).", ex);
+            throw new InvalidOperationException("The operation violates database constraints (e.g. a duplicate).", ex);
         }
         return entity;
     }
@@ -50,7 +50,7 @@ public class EfRepository<T> : IRepository<T> where T : class, IEntity
         catch (DbUpdateConcurrencyException) {}
         catch (DbUpdateException ex)
         {
-            throw new InvalidOperationException("Operacja narusza ograniczenia bazy danych.", ex);
+            throw new InvalidOperationException("The operation violates database constraints.", ex);
         }
     }
 
@@ -70,7 +70,7 @@ public class EfRepository<T> : IRepository<T> where T : class, IEntity
         catch (DbUpdateConcurrencyException) {}
         catch (DbUpdateException ex)
         {
-            throw new InvalidOperationException("Nie można usunąć rekordu, bo jest używany przez inne dane.", ex);
+            throw new InvalidOperationException("The record cannot be deleted because other data depends on it.", ex);
         }
     }
 }

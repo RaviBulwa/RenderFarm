@@ -4,7 +4,6 @@ namespace RenderFarm.Logic;
 
 public sealed record UserInfo(int Id, string Username, UserRole Role, int JobCount);
 
-//Zarzadzanie kontami (CRUD poza tworzeniem, ktore jest w AuthService).
 public sealed class UserService
 {
     private readonly IUserRepository _users;
@@ -31,16 +30,16 @@ public sealed class UserService
         var user = Require(userId);
 
         if (newPassword == null && newRole == null)
-            throw new ArgumentException("Brak zmian do zapisania.");
+            throw new ArgumentException("There are no changes to save.");
         if (newPassword != null)
             InputRules.ValidatePassword(newPassword);
         if (newRole is UserRole r && !Enum.IsDefined(r))
-            throw new ArgumentException("Nieprawidłowa rola użytkownika.");
+            throw new ArgumentException("Invalid user role.");
 
         if (newRole is UserRole role && role != user.Role)
         {
             if (user.Role == UserRole.Admin && CountAdmins() <= 1)
-                throw new InvalidOperationException("Nie można odebrać uprawnień ostatniemu administratorowi.");
+                throw new InvalidOperationException("Administrator privileges cannot be revoked from the last administrator.");
             user.Role = role;
         }
         if (newPassword != null)
@@ -58,14 +57,14 @@ public sealed class UserService
         var user = Require(userId);
 
         if (user.Id == actor.Id)
-            throw new InvalidOperationException("Nie możesz usunąć własnego konta.");
+            throw new InvalidOperationException("You cannot delete your own account.");
         if (user.Role == UserRole.Admin && CountAdmins() <= 1)
-            throw new InvalidOperationException("Nie można usunąć ostatniego administratora.");
+            throw new InvalidOperationException("The last administrator cannot be deleted.");
 
         var jobCount = _jobs.GetByOwner(userId).Count;
         if (jobCount > 0)
             throw new InvalidOperationException(
-                $"Użytkownik ma przypisane zadania (liczba: {jobCount}). Usuń je najpierw (muszą być zakończone).");
+                $"This user has jobs assigned (count: {jobCount}). Delete them first (they must be finished).");
 
         _users.Remove(userId);
     }
@@ -74,7 +73,7 @@ public sealed class UserService
     {
         var user = Require(actor.Id);
         if (!PasswordHasher.Verify(currentPassword ?? "", user.PasswordHash))
-            throw new ArgumentException("Aktualne hasło jest nieprawidłowe.");
+            throw new ArgumentException("The current password is incorrect.");
         InputRules.ValidatePassword(newPassword);
 
         user.PasswordHash = PasswordHasher.Hash(newPassword);
@@ -82,13 +81,13 @@ public sealed class UserService
     }
 
     private User Require(int id)
-        => _users.GetById(id) ?? throw new KeyNotFoundException("Nie znaleziono użytkownika.");
+        => _users.GetById(id) ?? throw new KeyNotFoundException("User not found.");
 
     private int CountAdmins() => _users.GetAll().Count(u => u.Role == UserRole.Admin);
 
     private static void RequireAdmin(User actor)
     {
         if (actor.Role != UserRole.Admin)
-            throw new UnauthorizedAccessException("Ta operacja wymaga uprawnień administratora.");
+            throw new UnauthorizedAccessException("This operation requires administrator privileges.");
     }
 }

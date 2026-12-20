@@ -15,7 +15,7 @@ public sealed class SchedulerHostedService : BackgroundService
 
     protected override async Task ExecuteAsync(CancellationToken ct)
     {
-        await Task.Yield(); //nie blokuj startu hosta
+        await Task.Yield();
         while (!ct.IsCancellationRequested)
         {
             try

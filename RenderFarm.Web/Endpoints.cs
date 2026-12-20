@@ -12,16 +12,12 @@ public static class Endpoints
     private const string Scheme = CookieAuthenticationDefaults.AuthenticationScheme;
     private const string UserKey = "rf.user";
 
-    // The currently authenticated user, freshly loaded from the database by the filter.
-    // This ensures that role changes or account deletion take effect immediately,
-    // rather than only after the authentication cookie expires.
     private static User Me(this HttpContext http) => (User)http.Items[UserKey]!;
 
     public static void MapApi(this WebApplication app)
     {
         var api = app.MapGroup("/api");
 
-        // --- Authentication ---
         api.MapPost("/auth/login", async (LoginRequest req, AuthService auth, HttpContext http) =>
         {
             var user = auth.Login(req.Username ?? "", req.Password ?? "");
@@ -50,7 +46,6 @@ public static class Endpoints
             return Results.NoContent();
         });
 
-        // --- Jobs (users can see their own jobs, administrators can see all jobs) ---
         var jobs = authed.MapGroup("/jobs");
 
         jobs.MapGet("", (HttpContext http, JobService svc, IUserRepository users, bool? all) =>
@@ -90,7 +85,6 @@ public static class Endpoints
             return Results.NoContent();
         });
 
-        // --- Administration ---
         var admin = api.MapGroup("/admin").AddEndpointFilter((c, n) => Guard(c, n, admin: true));
 
         admin.MapGet("/stats", (StatsService stats) => Results.Ok(stats.Get()));
@@ -101,7 +95,7 @@ public static class Endpoints
         admin.MapPost("/nodes", (SpawnNodesRequest req, AdminService svc) =>
         {
             svc.SpawnNodes(req.Count, new NodeSpec(req.Power));
-            return Results.Accepted(); // Nodes register asynchronously (HI/WELCOME).
+            return Results.Accepted();
         });
 
         admin.MapPost("/nodes/{id:int}/close", (int id, AdminService svc) =>
@@ -167,8 +161,6 @@ public static class Endpoints
     private static Dictionary<int, string> OwnerNames(IUserRepository users)
         => users.GetAll().ToDictionary(u => u.Id, u => u.Username);
 
-    // Authentication filter: requires the user to be logged in
-    // and optionally requires administrator privileges.
     private static async ValueTask<object?> Guard(EndpointFilterInvocationContext ctx, EndpointFilterDelegate next, bool admin)
     {
         var http = ctx.HttpContext;
@@ -181,7 +173,7 @@ public static class Endpoints
 
         if (user == null)
         {
-            if (claim != null) await http.SignOutAsync(Scheme); // Account deleted - clear the authentication cookie.
+            if (claim != null) await http.SignOutAsync(Scheme);
             return Results.Json(new ErrorBody("Authentication required."), statusCode: 401);
         }
         if (admin && user.Role != UserRole.Admin)

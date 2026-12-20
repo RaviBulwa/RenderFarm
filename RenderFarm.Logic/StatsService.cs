@@ -7,7 +7,6 @@ public sealed record FarmStats(
     int JobsQueued, int JobsRunning, int JobsCompleted, int JobsAborted, int JobsCancelled,
     int SubTasksPending, int SubTasksAssigned, int SubTasksCompleted);
 
-//Podsumowanie stanu farmy do panelu administratora.
 public sealed class StatsService
 {
     private readonly INodeRepository _nodes;

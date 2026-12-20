@@ -2,7 +2,6 @@ using RenderFarm.Domain;
 
 namespace RenderFarm.Protocol;
 
-// Polecenia sterujące orkiestratorem (wysyła je administrator).
 public abstract record OrchestratorCommand;
 public sealed record NewNodeCommand(NodeSpec Spec) : OrchestratorCommand;
 public sealed record SpawnBatchCommand(int Count, NodeSpec Spec) : OrchestratorCommand;

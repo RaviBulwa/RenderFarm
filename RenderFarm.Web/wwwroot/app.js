@@ -1,7 +1,5 @@
 const $ = (selector) => document.querySelector(selector);
 
-// API data is inserted into HTML in several places. Escaping protects
-// against treating it as HTML code.
 function escapeHtml(value) {
     return String(value ?? '').replace(/[&<>"']/g, (character) => {
         const replacements = {
@@ -443,8 +441,6 @@ $('#userForm').addEventListener('submit', (event) => {
     });
 });
 
-// Handle table buttons. The event listener is attached to the document
-// because table contents are recreated after every refresh.
 document.addEventListener('click', (event) => {
     const button = event.target.closest('button[data-action]');
 

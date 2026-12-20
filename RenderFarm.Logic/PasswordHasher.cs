@@ -2,8 +2,6 @@ using System.Security.Cryptography;
 
 namespace RenderFarm.Logic;
 
-//Hashowanie hasel (PBKDF2 + losowa sol). Format w bazie: iteracje.sol.hash (Base64).
-//Wczesniej byl nieosolony SHA256 - skoro hasla trafiaja juz do prawdziwej bazy, lepiej tego nie zostawiac.
 public static class PasswordHasher
 {
     private const int Iterations = 100_000;

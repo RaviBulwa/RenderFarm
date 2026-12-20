@@ -2,8 +2,6 @@ using RenderFarm.Domain;
 
 namespace RenderFarm.Logic;
 
-//Przy trwalej bazie stan z poprzedniego uruchomienia przezywa restart, a symulowane wezly - nie.
-//Wiec na starcie: usuwamy stare wezly i oddajemy do kolejki podzadania, ktore wisialy na tych wezlach.
 public sealed class RecoveryService
 {
     private readonly INodeRepository _nodes;

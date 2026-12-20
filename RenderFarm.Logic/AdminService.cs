@@ -31,7 +31,7 @@ public sealed class AdminService
     public void SpawnNodes(int count, NodeSpec spec)
     {
         if (count is < 1 or > MaxSpawnCount)
-            throw new ArgumentException($"Liczba węzłów musi być z zakresu 1–{MaxSpawnCount}.");
+            throw new ArgumentException($"Number of nodes must be between 1 and {MaxSpawnCount}.");
         ValidateSpec(spec);
         _orchestrator.Execute(new SpawnBatchCommand(count, spec));
     }
@@ -62,12 +62,11 @@ public sealed class AdminService
         _orchestrator.Execute(new UnfreezeNodeCommand(nodeId));
     }
 
-    //Usuwa z bazy wpis o martwym wezle (sprzatanie po awariach).
     public void RemoveNode(int nodeId)
     {
         var node = RequireNode(nodeId);
         if (node.State != NodeState.Dead)
-            throw new InvalidOperationException("Można usunąć tylko węzeł, który jest martwy.");
+            throw new InvalidOperationException("Only a dead node can be removed.");
         _nodes.Remove(nodeId);
     }
 
@@ -80,17 +79,17 @@ public sealed class AdminService
               .ToList();
 
     private Node RequireNode(int nodeId)
-        => _nodes.GetById(nodeId) ?? throw new KeyNotFoundException("Nie znaleziono węzła.");
+        => _nodes.GetById(nodeId) ?? throw new KeyNotFoundException("Node not found.");
 
     private static void ValidateSpec(NodeSpec spec)
     {
         if (!(spec.Power > 0) || spec.Power > MaxNodePower)
-            throw new ArgumentException($"Moc węzła musi być większa od 0 i nie większa niż {MaxNodePower}.");
+            throw new ArgumentException($"Node power must be greater than 0 and at most {MaxNodePower}.");
     }
 
     private static void ValidateDelay(TimeSpan delay)
     {
         if (delay < TimeSpan.Zero || delay.TotalSeconds > MaxDelaySeconds)
-            throw new ArgumentException($"Opóźnienie musi być z zakresu 0–{MaxDelaySeconds} sekund.");
+            throw new ArgumentException($"Delay must be between 0 and {MaxDelaySeconds} seconds.");
     }
 }

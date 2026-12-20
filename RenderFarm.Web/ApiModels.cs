@@ -3,7 +3,6 @@ using RenderFarm.Logic;
 
 namespace RenderFarm.Web;
 
-//Zadania HTTP
 public sealed record LoginRequest(string? Username, string? Password);
 public sealed record ChangePasswordRequest(string? CurrentPassword, string? NewPassword);
 public sealed record CreateJobRequest(int FrameCount, double FrameTime, int Priority, int RequestedNodes);
@@ -12,7 +11,6 @@ public sealed record DelayRequest(double DelaySeconds);
 public sealed record CreateUserRequest(string? Username, string? Password, UserRole Role);
 public sealed record UpdateUserRequest(string? Password, UserRole? Role);
 
-//Odpowiedzi HTTP (nigdy nie zwracamy encji User - zawieralaby PasswordHash)
 public sealed record ErrorBody(string Error);
 public sealed record UserDto(int Id, string Username, UserRole Role);
 public sealed record UserListItemDto(int Id, string Username, UserRole Role, int JobCount);

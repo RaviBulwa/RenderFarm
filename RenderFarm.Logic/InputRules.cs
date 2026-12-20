@@ -2,8 +2,6 @@ using System.Text.RegularExpressions;
 
 namespace RenderFarm.Logic;
 
-//Wspolne reguly walidacji danych wejsciowych. Naruszenie reguly = ArgumentException z komunikatem
-//czytelnym dla uzytkownika (warstwa Web zamienia to na HTTP 400, konsola po prostu wypisuje).
 public static class InputRules
 {
     public const int MinUsernameLength = 3;
@@ -17,17 +15,17 @@ public static class InputRules
     {
         var name = (username ?? "").Trim();
         if (name.Length is < MinUsernameLength or > MaxUsernameLength)
-            throw new ArgumentException($"Nazwa użytkownika musi mieć od {MinUsernameLength} do {MaxUsernameLength} znaków.");
+            throw new ArgumentException($"Username must be between {MinUsernameLength} and {MaxUsernameLength} characters long.");
         if (!UsernamePattern.IsMatch(name))
-            throw new ArgumentException("Nazwa użytkownika może zawierać tylko litery, cyfry oraz znaki _ . -");
+            throw new ArgumentException("Username may only contain letters, digits and the characters _ . -");
         return name;
     }
 
     public static void ValidatePassword(string? password)
     {
         if (string.IsNullOrEmpty(password) || password.Length < MinPasswordLength)
-            throw new ArgumentException($"Hasło musi mieć co najmniej {MinPasswordLength} znaki.");
+            throw new ArgumentException($"Password must be at least {MinPasswordLength} characters long.");
         if (password.Length > MaxPasswordLength)
-            throw new ArgumentException($"Hasło może mieć co najwyżej {MaxPasswordLength} znaków.");
+            throw new ArgumentException($"Password must be at most {MaxPasswordLength} characters long.");
     }
 }

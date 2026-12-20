@@ -20,18 +20,17 @@ public sealed class AuthService
     public User CreateUser(User actor, string username, string password, UserRole role = UserRole.User)
     {
         if (actor.Role != UserRole.Admin)
-            throw new UnauthorizedAccessException("Tylko administrator może tworzyć konta.");
+            throw new UnauthorizedAccessException("Only an administrator can create accounts.");
 
         var name = InputRules.NormalizeUsername(username);
         InputRules.ValidatePassword(password);
         if (!Enum.IsDefined(role))
-            throw new ArgumentException("Nieprawidłowa rola użytkownika.");
+            throw new ArgumentException("Invalid user role.");
         if (_users.GetByUsername(name) != null)
-            throw new InvalidOperationException("Użytkownik o takiej nazwie już istnieje.");
+            throw new InvalidOperationException("A user with this name already exists.");
 
         return _users.Add(new User { Username = name, PasswordHash = PasswordHasher.Hash(password), Role = role });
     }
 
-    //Zostawione dla zgodnosci z Prototypem #1 (Program.cs konsolowy uzywa tego do kont testowych).
     public static string Hash(string password) => PasswordHasher.Hash(password);
 }
