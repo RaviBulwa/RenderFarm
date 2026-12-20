@@ -3,8 +3,6 @@ using RenderFarm.Protocol;
 
 namespace RenderFarm.Logic;
 
-//Definicja Planisty
-//
 public sealed class Scheduler
 {
     private readonly IPlannerTransport _transport;
@@ -52,7 +50,6 @@ public sealed class Scheduler
         }
     }
    
-//Wiadomosci od wezlow
     private async Task HandleAsync(Envelope envelope, CancellationToken ct)
     {
         switch (envelope.Message)
@@ -137,8 +134,6 @@ public sealed class Scheduler
         {
             return;
         }
-        //Jesli podzadanie przyjdzie od innego wezla niz planista przypisal (Watek sie zawiesil, planista
-        //to wykryl, ale watek sie odwiesil i dokonczyl swoje zadanie) to taki rezultat jest ignorowany.
 
         if (subTask.Status != SubTaskStatus.Assigned || subTask.AssignedNodeId != node.Id)
         {
@@ -246,7 +241,6 @@ public sealed class Scheduler
         }
     }
 
-    //Wykrywanie awarii
     private void DetectDeadNodes()
     {
         var now = DateTime.UtcNow;
@@ -276,8 +270,7 @@ public sealed class Scheduler
             }
         }
     }
-    // Nieudane podzadanie trafia z powrotem do kolejki, zostanie ponownie przydzielone.
-    // Jesli przekroczy to maksymalna ilosc prob przypisania, przerywamy cale zadanie!
+
     private void FailSubTask(SubTask subTask)
     {
         subTask.Attempts++;
@@ -355,14 +348,13 @@ public sealed class Scheduler
 
     private async Task DispatchAsync(CancellationToken ct)
     {
-        var idleNodes = _nodes.GetAll().Where(n => n.State == NodeState.Idle).ToList();
-        if (idleNodes.Count == 0)
+        var pending = GetRunnableWork();
+        if (pending.Count == 0)
         {
             return;
         }
 
-        var pending = GetRunnableWork();
-
+        var idleNodes = _nodes.GetAll().Where(n => n.State == NodeState.Idle).ToList();
         foreach (var node in idleNodes)
         {
             var next = _strategy.PickNext(pending);
@@ -375,37 +367,101 @@ public sealed class Scheduler
                 continue;
             }
             pending.Remove(next);
+            await AssignAsync(node, next, connectionId, ct);
+        }
 
-            var subTask = next.SubTask;
-            //Zadanie mogl anulowac uzytkownik juz po zbudowaniu listy "pending" (z prawdziwa baza to realne),
-            //wiec przed przydzialem czytamy je jeszcze raz - inaczej zapis "Running" nadpisalby "Cancelled".
-            var job = _jobs.GetById(subTask.JobId);
-            if (job == null || job.Status is not (JobStatus.Queued or JobStatus.Running))
+        if (pending.Count > 0)
+        {
+            await PreemptAsync(pending, ct);
+        }
+    }
+
+    private async Task<bool> AssignAsync(Node node, PendingWork work, Guid connectionId, CancellationToken ct)
+    {
+        var subTask = work.SubTask;
+
+        var job = _jobs.GetById(subTask.JobId);
+        if (job == null || job.Status is not (JobStatus.Queued or JobStatus.Running))
+        {
+            return false;
+        }
+
+        subTask.Status = SubTaskStatus.Assigned;
+        subTask.AssignedNodeId = node.Id;
+        subTask.AssignedAt = DateTime.UtcNow;
+        subTask.Acknowledged = false;
+        subTask.Progress = 0;
+        _subTasks.Update(subTask);
+
+        node.State = NodeState.Busy;
+        node.CurrentSubTaskId = subTask.Id;
+        _nodes.Update(node);
+
+        if (job.Status == JobStatus.Queued)
+        {
+            job.Status = JobStatus.Running;
+            job.StartedAt = DateTime.UtcNow;
+            _jobs.Update(job);
+        }
+
+        await _transport.SendAsync(
+            connectionId,
+            new DoMessage(job.Id, subTask.Id, subTask.FirstFrame, subTask.LastFrame, job.FrameTime), ct);
+        return true;
+    }
+
+    private async Task PreemptAsync(List<PendingWork> pending, CancellationToken ct)
+    {
+        var running = new List<(SubTask Sub, RenderJob Job)>();
+        foreach (var s in _subTasks.GetByStatus(SubTaskStatus.Assigned))
+        {
+            var j = _jobs.GetById(s.JobId);
+            if (j != null && s.AssignedNodeId != null)
+            {
+                running.Add((s, j));
+            }
+        }
+
+        while (pending.Count > 0)
+        {
+            var next = _strategy.PickNext(pending);
+            if (next == null)
+            {
+                break;
+            }
+
+            var victim = running
+                .Where(r => r.Job.Priority < next.Job.Priority)
+                .OrderBy(r => r.Job.Priority)
+                .ThenBy(r => r.Sub.Progress)
+                .Cast<(SubTask Sub, RenderJob Job)?>()
+                .FirstOrDefault();
+
+            if (victim == null)
+            {
+                break;
+            }
+
+            running.Remove(victim.Value);
+            var (victimSub, victimJob) = victim.Value;
+
+            if (victimSub.AssignedNodeId is not int nodeId
+                || _nodes.GetById(nodeId) is not { State: not NodeState.Dead } node
+                || !_nodeToConnection.TryGetValue(nodeId, out var connectionId))
             {
                 continue;
             }
 
-            subTask.Status = SubTaskStatus.Assigned;
-            subTask.AssignedNodeId = node.Id;
-            subTask.AssignedAt = DateTime.UtcNow;
-            subTask.Acknowledged = false;
-            subTask.Progress = 0;
-            _subTasks.Update(subTask);
+            pending.Remove(next);
 
-            node.State = NodeState.Busy;
-            node.CurrentSubTaskId = subTask.Id;
-            _nodes.Update(node);
+            await _transport.SendAsync(connectionId, new CancelMessage(victimJob.Id), ct);
+            victimSub.ResetToPending();
+            _subTasks.Update(victimSub);
 
-            if (job.Status == JobStatus.Queued)
+            if (!await AssignAsync(node, next, connectionId, ct))
             {
-                job.Status = JobStatus.Running;
-                job.StartedAt = DateTime.UtcNow;
-                _jobs.Update(job);
+                Release(node);
             }
-
-            await _transport.SendAsync(
-                connectionId,
-                new DoMessage(job.Id, subTask.Id, subTask.FirstFrame, subTask.LastFrame, job.FrameTime), ct);
         }
     }
 

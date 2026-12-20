@@ -3,7 +3,6 @@ using RenderFarm.Protocol;
 
 namespace RenderFarm.Orchestration;
 
-// Definicja symulowanych wezlow
 public sealed class SimulatedNode
 {
     private readonly INodeTransport _transport;
@@ -12,7 +11,7 @@ public sealed class SimulatedNode
 
     private CancellationTokenSource? _workCts;
     private volatile bool _frozen;
-    private int _nodeId;// to nadaje planista w WELCOME
+    private int _nodeId;
     private TimeSpan _pingInterval = TimeSpan.FromSeconds(1);
     private int? _jobId;
     private int? _subTaskId;
@@ -33,18 +32,17 @@ public sealed class SimulatedNode
 
     public Task Start() => Task.Run(() => RunAsync(_lifetime.Token));
 
-    public void Freeze() => _frozen = true; // Za pomoca tj metody orkiestrator moze symulowac zawieszenie
+    public void Freeze() => _frozen = true;
     public void Unfreeze() => _frozen = false;
-    public void Kill() => _lifetime.Cancel(); // Umiera > znika bez komunikatu BYE
+    public void Kill() => _lifetime.Cancel();
 
-    public async Task CloseAsync() // kulturalne zamkniecie
+    public async Task CloseAsync()
     {
         if (IsStopped) return;
         await _transport.SendAsync(new ByeMessage(_nodeId));
         _lifetime.Cancel();
     }
 
-    //Glowna petla wezla
     private async Task RunAsync(CancellationToken ct)
     {
         try
@@ -85,18 +83,19 @@ public sealed class SimulatedNode
                 {
                     return;
                 }
-                _workCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                _workCts = cts;
                 _jobId = work.JobId;
                 _subTaskId = work.SubTaskId;
                 _progress = 0;
-                var token = _workCts.Token;
-                _ = Task.Run(() => WorkAsync(work, token));
+                _ = Task.Run(() => WorkAsync(work, cts));
                 break;
 
             case CancelMessage cancel:
                 if (_jobId == cancel.JobId)
                 {
                     _workCts?.Cancel();
+                    ClearWork();
                 }
                 break;
         }
@@ -122,12 +121,21 @@ public sealed class SimulatedNode
         }
     }
 
-    private async Task WorkAsync(DoMessage work, CancellationToken token)
+    private void ClearWork()
     {
+        _workCts = null;
+        _jobId = null;
+        _subTaskId = null;
+        _progress = 0;
+    }
+
+    private async Task WorkAsync(DoMessage work, CancellationTokenSource cts)
+    {
+        var token = cts.Token;
         try
         {
-            await _transport.SendAsync(new AckMessage(_nodeId, work.SubTaskId), token); 
-            
+            await _transport.SendAsync(new AckMessage(_nodeId, work.SubTaskId), token);
+
             var totalFrames = work.LastFrame - work.FirstFrame + 1;
             var perFrame = TimeSpan.FromTicks((long)(work.FrameTime * _options.TimeUnit.Ticks / Spec.Power));
 
@@ -154,9 +162,11 @@ public sealed class SimulatedNode
         }
         finally
         {
-            _jobId = null;
-            _subTaskId = null;
-            _progress = 0;
+            if (ReferenceEquals(_workCts, cts))
+            {
+                ClearWork();
+            }
+            cts.Dispose();
         }
     }
 }
