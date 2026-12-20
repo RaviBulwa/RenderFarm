@@ -3,8 +3,9 @@ obj/
 .vs/
 *.user
 *.suo
+*.sln
 
-# Baza SQLite (Prototyp #2)
+# Baza SQLite
 *.db
 *.db-shm
 *.db-wal
