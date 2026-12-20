@@ -3,9 +3,6 @@ using RenderFarm.Domain;
 
 namespace RenderFarm.Data.Sqlite;
 
-//Repozytoria na EF Core. Kazda operacja otwiera krotko zyjacy DbContext (z fabryki), bo z tych samych
-//repozytoriow korzystaja rownoczesnie: planista (watek w tle) i zapytania HTTP. Zwracane encje sa "odlaczone" -
-//tak samo jak w wersji InMemory kod wywolujacy zmienia encje i wola Update().
 public class EfRepository<T> : IRepository<T> where T : class, IEntity
 {
     protected IDbContextFactory<RenderFarmDbContext> Factory { get; }
@@ -25,7 +22,6 @@ public class EfRepository<T> : IRepository<T> where T : class, IEntity
         }
         catch (DbUpdateException ex)
         {
-            //Najczesciej naruszenie unikalnosci / klucza obcego - dla warstwy wyzej to konflikt danych.
             throw new InvalidOperationException("Operacja narusza ograniczenia bazy danych (np. duplikat).", ex);
         }
         return entity;
@@ -51,10 +47,7 @@ public class EfRepository<T> : IRepository<T> where T : class, IEntity
         {
             db.SaveChanges();
         }
-        catch (DbUpdateConcurrencyException)
-        {
-            //Wiersz zostal w miedzyczasie usuniety (np. wezel po Bye, zadanie po Delete) - nie ma czego aktualizowac.
-        }
+        catch (DbUpdateConcurrencyException) {}
         catch (DbUpdateException ex)
         {
             throw new InvalidOperationException("Operacja narusza ograniczenia bazy danych.", ex);
@@ -74,10 +67,7 @@ public class EfRepository<T> : IRepository<T> where T : class, IEntity
         {
             db.SaveChanges();
         }
-        catch (DbUpdateConcurrencyException)
-        {
-            //Juz usuniety przez kogos innego.
-        }
+        catch (DbUpdateConcurrencyException) {}
         catch (DbUpdateException ex)
         {
             throw new InvalidOperationException("Nie można usunąć rekordu, bo jest używany przez inne dane.", ex);
@@ -87,12 +77,8 @@ public class EfRepository<T> : IRepository<T> where T : class, IEntity
 
 public sealed class EfUserRepository : EfRepository<User>, IUserRepository
 {
-    public EfUserRepository(IDbContextFactory<RenderFarmDbContext> factory) : base(factory)
-    {
-    }
+    public EfUserRepository(IDbContextFactory<RenderFarmDbContext> factory) : base(factory) {}
 
-    //Kolumna Username ma collation NOCASE, wiec porownanie jest niewrazliwe na wielkosc liter
-    //(tak jak w InMemoryUserRepository).
     public User? GetByUsername(string username)
     {
         using var db = Factory.CreateDbContext();
@@ -102,9 +88,7 @@ public sealed class EfUserRepository : EfRepository<User>, IUserRepository
 
 public sealed class EfJobRepository : EfRepository<RenderJob>, IJobRepository
 {
-    public EfJobRepository(IDbContextFactory<RenderFarmDbContext> factory) : base(factory)
-    {
-    }
+    public EfJobRepository(IDbContextFactory<RenderFarmDbContext> factory) : base(factory) {}
 
     public IReadOnlyList<RenderJob> GetByOwner(int ownerId)
     {
@@ -115,9 +99,7 @@ public sealed class EfJobRepository : EfRepository<RenderJob>, IJobRepository
 
 public sealed class EfSubTaskRepository : EfRepository<SubTask>, ISubTaskRepository
 {
-    public EfSubTaskRepository(IDbContextFactory<RenderFarmDbContext> factory) : base(factory)
-    {
-    }
+    public EfSubTaskRepository(IDbContextFactory<RenderFarmDbContext> factory) : base(factory) {}
 
     public IReadOnlyList<SubTask> GetByJob(int jobId)
     {
@@ -134,7 +116,5 @@ public sealed class EfSubTaskRepository : EfRepository<SubTask>, ISubTaskReposit
 
 public sealed class EfNodeRepository : EfRepository<Node>, INodeRepository
 {
-    public EfNodeRepository(IDbContextFactory<RenderFarmDbContext> factory) : base(factory)
-    {
-    }
+    public EfNodeRepository(IDbContextFactory<RenderFarmDbContext> factory) : base(factory) {}
 }
